@@ -25,7 +25,7 @@ import {
   updateDoc,
 } from 'firebase/firestore';
 import {
-  OWNER_EMAIL,
+  OWNER_NICKNAME,
   OperationType,
   auth,
   clampString,
@@ -128,12 +128,49 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({
   );
   const [nowTick, setNowTick] = useState(() => Date.now());
 
+  // The platform owner is whoever carries the server-issued `owner` custom claim
+  // (scripts/set-owner-claim.mjs). No email address is compared in the browser any more.
+  const [ownerClaim, setOwnerClaim] = useState<{
+    uid: string;
+    isOwner: boolean;
+  } | null>(null);
+
+  const claimsReady = !firebaseUser || ownerClaim?.uid === firebaseUser.uid;
+
   const isPlatformOwner = useMemo(() => {
-    if (!firebaseUser) return false;
+    if (!firebaseUser || !ownerClaim) return false;
     return (
-      firebaseUser.emailVerified === true &&
-      (firebaseUser.email || '').toLowerCase() === OWNER_EMAIL
+      ownerClaim.uid === firebaseUser.uid &&
+      ownerClaim.isOwner &&
+      firebaseUser.emailVerified === true
     );
+  }, [firebaseUser, ownerClaim]);
+
+  // Force-refresh the ID token once per sign-in so a freshly granted claim is picked up immediately.
+  useEffect(() => {
+    if (!firebaseUser) {
+      setOwnerClaim(null);
+      return;
+    }
+    let cancelled = false;
+    firebaseUser
+      .getIdTokenResult(true)
+      .then((result) => {
+        if (!cancelled) {
+          setOwnerClaim({
+            uid: firebaseUser.uid,
+            isOwner: result.claims.owner === true,
+          });
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setOwnerClaim({ uid: firebaseUser.uid, isOwner: false });
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [firebaseUser]);
 
   const isAdmin = isPlatformOwner || isDbAdmin;
@@ -154,7 +191,7 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({
 
   // 2. Ensure Firestore profile + private PII doc exist and subscribe in real time
   useEffect(() => {
-    if (!authReady || !firebaseUser) {
+    if (!authReady || !firebaseUser || !claimsReady) {
       return;
     }
 
@@ -230,6 +267,12 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({
             updates.status = 'Online';
           } else if (!isRestricted && existingData.status === 'Invisible') {
             updates.status = 'Online';
+          }
+
+          if (isPlatformOwner && existingNick === 'StageOwner') {
+            // Legacy default handle -> the owner's public name
+            updates.nickname = OWNER_NICKNAME;
+            updates.initials = computeInitials(OWNER_NICKNAME);
           }
 
           if (Object.keys(updates).length > 0) {
@@ -395,7 +438,7 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({
       unsubAdmin();
       unsubSettings();
     };
-  }, [authReady, firebaseUser, isPlatformOwner]);
+  }, [authReady, firebaseUser, isPlatformOwner, claimsReady]);
 
   // Automatically re-evaluate temporary ban expiration in real time without manual refresh
   useEffect(() => {
@@ -952,7 +995,8 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({
   const value = useMemo<FirebaseContextValue>(
     () => ({
       firebaseUser,
-      authReady,
+      // Not "ready" until the owner claim is known, so owner UI never flashes as member UI.
+      authReady: authReady && claimsReady,
       currentUser,
       activeServerBan,
       isAccountRestricted,
@@ -977,6 +1021,7 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({
     [
       firebaseUser,
       authReady,
+      claimsReady,
       currentUser,
       activeServerBan,
       isAccountRestricted,
