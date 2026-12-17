@@ -1,0 +1,9 @@
+{
+  "firestore": [
+    {
+      "database": "ai-studio-talkstage-71dc8842-3481-45af-99aa-b7defafca04c",
+      "rules": "firestore.rules"
+    }
+  ],
+  "functions": [{ "source": "functions", "codebase": "default" }]
+}

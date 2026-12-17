@@ -57,6 +57,7 @@ import {
 } from '../../../hooks/useFirestoreRooms';
 import { useLanguage } from '../../../contexts/LanguageContext';
 import { useRoomSocket } from '../../../hooks/useRoomSocket';
+import { useLiveKitRoom } from '../../../hooks/useLiveKitRoom';
 import { AudioEqualizer } from '../../../components/AudioEqualizer';
 import { RatingBadge } from '../../../components/RatingBadge';
 import { ActiveDmTarget } from '../../../components/DirectMessageDrawer';
@@ -259,6 +260,16 @@ export default function LiveRoomPage({
 
   const isMicTransmitting =
     !isSelfMutedByMod && (isPushToTalkHeld || isMicLocked);
+
+  // Real voice/video transport (LiveKit SFU)
+  const { error: voiceError } = useLiveKitRoom({
+    roomId: room.id,
+    micActive: isMicTransmitting,
+    camActive: isCameraOn,
+  });
+  useEffect(() => {
+    if (voiceError) console.warn('[LiveKit]', voiceError);
+  }, [voiceError]);
 
   // Broadcast live speaking state over WebSocket
   useEffect(() => {
