@@ -4,9 +4,7 @@ import { getFunctions } from 'firebase/functions';
 import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 
-export const OWNER_EMAIL = (
-  import.meta.env.VITE_OWNER_EMAIL || 'yabdo3057@gmail.com'
-).toLowerCase();
+export const OWNER_NICKNAME = 'Geo';
 
 export const FIREBASE_PROJECT_ID = firebaseConfig.projectId;
 export const FIRESTORE_DATABASE_ID = firebaseConfig.firestoreDatabaseId;
@@ -115,7 +113,7 @@ export function buildDmThreadId(uidA: string, uidB: string): string {
 
 export function getMaskedStageHandle(uid: string, isOwner = false): string {
   return clampString(
-    isOwner ? 'StageOwner' : `Stage_${sanitizeId(uid, 'u').slice(0, 6)}`,
+    isOwner ? OWNER_NICKNAME : `Stage_${sanitizeId(uid, 'u').slice(0, 6)}`,
     32
   );
 }
