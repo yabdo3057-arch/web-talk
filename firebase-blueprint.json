@@ -1,0 +1,869 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public profile for a TalkStage user containing no PII (no email/phone/address), including moderation flags and unlocked customization styles.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "nickname": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32
+        },
+        "initials": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4
+        },
+        "avatarUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "nickColor": {
+          "type": "string",
+          "enum": ["gold", "sky", "rose", "emerald", "violet", "amber", "teal", "coral", "slate"]
+        },
+        "nickGradient": {
+          "type": "string",
+          "enum": [
+            "none",
+            "royal-gold",
+            "crimson-ember",
+            "ocean-aurora",
+            "emerald-jade",
+            "amethyst-pulse",
+            "sunset-copper",
+            "platinum-frost",
+            "rose-velvet"
+          ]
+        },
+        "unlockedNickGradients": {
+          "type": "array"
+        },
+        "unlockedRoomThemes": {
+          "type": "array"
+        },
+        "isVip": {
+          "type": "boolean"
+        },
+        "credits": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Online", "Away", "Invisible"]
+        },
+        "platformRole": {
+          "type": "string",
+          "enum": ["owner", "admin", "member"]
+        },
+        "isBanned": {
+          "type": "boolean"
+        },
+        "isLocked": {
+          "type": "boolean"
+        },
+        "profileLocked": {
+          "type": "boolean",
+          "description": "One-time nickname lock / admin-enforced lock preventing the user from changing their nickname until unlocked by administration."
+        },
+        "banType": {
+          "type": "string",
+          "enum": ["none", "temporary", "permanent", "server"]
+        },
+        "banReason": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "banExpiresAt": {
+          "type": "number"
+        },
+        "currentRoomId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "currentRoomTitle": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "nickname",
+        "initials",
+        "avatarUrl",
+        "nickColor",
+        "isVip",
+        "credits",
+        "status",
+        "platformRole",
+        "isBanned",
+        "currentRoomId",
+        "currentRoomTitle",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ServerBan": {
+      "title": "ServerBan",
+      "description": "Server-side account ban or suspension record enforced in Firestore rules and session listeners.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "nickname": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "banType": {
+          "type": "string",
+          "enum": ["temporary", "permanent", "server"]
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "expiresAt": {
+          "type": "number"
+        },
+        "bannedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "bannedByName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "nickname",
+        "banType",
+        "reason",
+        "expiresAt",
+        "bannedBy",
+        "bannedByName",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Private PII record (email and real account name) strictly isolated from public user profiles and visible only to account owner, platform owner, and platform admins.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "realName": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Private real account name (e.g. Google account display name) strictly hidden from public areas and visible only to Owner and Admins."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "createdAt", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted database record granting platform admin privileges.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "grantedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "grantedBy", "createdAt"]
+    },
+    "ChatRoom": {
+      "title": "ChatRoom",
+      "description": "A live voice, video, and text stage room in the TalkStage directory with optional custom room colorizations.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "topic": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Music & Singing", "Culture & History", "Tech & AI", "General Chat"]
+        },
+        "rating": {
+          "type": "string",
+          "enum": ["G", "R", "A"]
+        },
+        "country": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "titleGradient": {
+          "type": "string",
+          "enum": [
+            "none",
+            "gold-stage",
+            "electric-sky",
+            "ruby-velvet",
+            "emerald-club",
+            "midnight-violet",
+            "desert-amber"
+          ]
+        },
+        "roomTheme": {
+          "type": "string",
+          "enum": [
+            "default",
+            "obsidian",
+            "midnight-blue",
+            "royal-amber",
+            "emerald-studio",
+            "crimson-lounge"
+          ]
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32
+        },
+        "isFeatured": {
+          "type": "boolean"
+        },
+        "isPublic": {
+          "type": "boolean"
+        },
+        "activeUsersCount": {
+          "type": "number"
+        },
+        "activeCamerasCount": {
+          "type": "number"
+        },
+        "currentSpeakerId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "currentSpeakerName": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "currentSpeakerColor": {
+          "type": "string",
+          "enum": ["gold", "sky", "rose", "emerald", "violet", "amber", "teal", "coral", "slate"]
+        },
+        "speakerStartedAt": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "topic",
+        "category",
+        "rating",
+        "ownerId",
+        "ownerName",
+        "isFeatured",
+        "isPublic",
+        "activeUsersCount",
+        "activeCamerasCount",
+        "currentSpeakerId",
+        "currentSpeakerName",
+        "currentSpeakerColor",
+        "speakerStartedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RoomMember": {
+      "title": "RoomMember",
+      "description": "Active participant presence, camera state, custom nickname gradient, moderation mute flag, and raised-hand queue state inside a chatroom.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "roomId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "nickname": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32
+        },
+        "initials": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4
+        },
+        "avatarUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "role": {
+          "type": "string",
+          "enum": ["owner", "admin", "member"]
+        },
+        "nickColor": {
+          "type": "string",
+          "enum": ["gold", "sky", "rose", "emerald", "violet", "amber", "teal", "coral", "slate"]
+        },
+        "nickGradient": {
+          "type": "string",
+          "enum": [
+            "none",
+            "royal-gold",
+            "crimson-ember",
+            "ocean-aurora",
+            "emerald-jade",
+            "amethyst-pulse",
+            "sunset-copper",
+            "platinum-frost",
+            "rose-velvet"
+          ]
+        },
+        "isVip": {
+          "type": "boolean"
+        },
+        "hasCamera": {
+          "type": "boolean"
+        },
+        "isHandRaised": {
+          "type": "boolean"
+        },
+        "handRaisedAt": {
+          "type": "number"
+        },
+        "isMuted": {
+          "type": "boolean"
+        },
+        "camImage": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "joinedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "roomId",
+        "nickname",
+        "initials",
+        "avatarUrl",
+        "role",
+        "nickColor",
+        "isVip",
+        "hasCamera",
+        "isHandRaised",
+        "handRaisedAt",
+        "camImage",
+        "joinedAt",
+        "updatedAt"
+      ]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Real-time text message, whisper, system alert, or virtual gift announcement inside a room.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "roomId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["message", "system", "gift", "whisper"]
+        },
+        "senderId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "senderRole": {
+          "type": "string",
+          "enum": ["owner", "admin", "member"]
+        },
+        "senderColor": {
+          "type": "string",
+          "enum": ["gold", "sky", "rose", "emerald", "violet", "amber", "teal", "coral", "slate"]
+        },
+        "senderGradient": {
+          "type": "string",
+          "enum": [
+            "none",
+            "royal-gold",
+            "crimson-ember",
+            "ocean-aurora",
+            "emerald-jade",
+            "amethyst-pulse",
+            "sunset-copper",
+            "platinum-frost",
+            "rose-velvet"
+          ]
+        },
+        "isVip": {
+          "type": "boolean"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "textColor": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "isBold": {
+          "type": "boolean"
+        },
+        "isItalic": {
+          "type": "boolean"
+        },
+        "giftName": {
+          "type": "string",
+          "maxLength": 48
+        },
+        "giftRecipientName": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "giftCredits": {
+          "type": "number"
+        },
+        "giftIcon": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "whisperToUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "whisperToName": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "roomId",
+        "type",
+        "senderId",
+        "senderName",
+        "senderRole",
+        "senderColor",
+        "isVip",
+        "text",
+        "textColor",
+        "isBold",
+        "isItalic",
+        "giftName",
+        "giftRecipientName",
+        "giftCredits",
+        "giftIcon",
+        "createdAt"
+      ]
+    },
+    "RoomBan": {
+      "title": "RoomBan",
+      "description": "Record of a user kicked or banned from a specific chatroom stage.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "roomId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "roomOwnerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "nickname": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "bannedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "bannedByName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "roomId",
+        "roomOwnerId",
+        "nickname",
+        "reason",
+        "bannedBy",
+        "bannedByName",
+        "createdAt"
+      ]
+    },
+    "PlatformSettings": {
+      "title": "PlatformSettings",
+      "description": "Global platform configuration and pinned announcements managed by the Platform Owner.",
+      "type": "object",
+      "properties": {
+        "announcementText": {
+          "type": "string",
+          "maxLength": 280
+        },
+        "announcementActive": {
+          "type": "boolean"
+        },
+        "announcementPinnedBy": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "allowRoomCreation": {
+          "type": "boolean"
+        },
+        "maxCamsPerRoom": {
+          "type": "number"
+        },
+        "maintenanceNotice": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "announcementText",
+        "announcementActive",
+        "announcementPinnedBy",
+        "allowRoomCreation",
+        "maxCamsPerRoom",
+        "maintenanceNotice",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    "DirectMessageThread": {
+      "title": "DirectMessageThread",
+      "description": "Private 1-on-1 message thread header between two users.",
+      "type": "object",
+      "properties": {
+        "threadId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "participants": {
+          "type": "array"
+        },
+        "lastMessage": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["threadId", "participants", "lastMessage", "updatedAt"]
+    },
+    "DirectMessage": {
+      "title": "DirectMessage",
+      "description": "A single private message between two users.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "threadId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "participants": {
+          "type": "array"
+        },
+        "senderId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "threadId", "participants", "senderId", "senderName", "text", "createdAt"]
+    },
+    "SystemBroadcast": {
+      "title": "SystemBroadcast",
+      "description": "Owner-issued colored system tag, global alert, or room-wide notice highlighted instantaneously across active TalkStage rooms.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "scope": {
+          "type": "string",
+          "enum": ["global", "room"]
+        },
+        "targetRoomId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "tagLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "tagColor": {
+          "type": "string",
+          "enum": ["gold", "crimson", "sky", "emerald", "violet"]
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "sentBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sentByName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "scope",
+        "targetRoomId",
+        "tagLabel",
+        "tagColor",
+        "message",
+        "isActive",
+        "sentBy",
+        "sentByName",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/profiles/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Public TalkStage user profiles (non-PII) for directory pals, online presence, credits, lock/ban flags, nickname gradients, and role badges."
+    },
+    "/server_bans/{userId}": {
+      "schema": { "$ref": "#/entities/ServerBan" },
+      "description": "Server-side account bans and suspensions enforced synchronously in Firestore security rules and active client/socket sessions."
+    },
+    "/users_private/{userId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Private user PII storage (email) restricted strictly to account owner and platform admins."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Trusted database registry of platform admins managed exclusively by the Platform Owner."
+    },
+    "/rooms/{roomId}": {
+      "schema": { "$ref": "#/entities/ChatRoom" },
+      "description": "Active live chatrooms in the TalkStage directory with optional room color gradients and stage themes."
+    },
+    "/rooms/{roomId}/members/{memberId}": {
+      "schema": { "$ref": "#/entities/RoomMember" },
+      "description": "Live stage participants, camera flags, nickname gradients, and raised-hand queue entries inside a room."
+    },
+    "/rooms/{roomId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Real-time chat messages, whispers, system alerts, and virtual gift highlights inside a room."
+    },
+    "/rooms/{roomId}/bans/{targetUid}": {
+      "schema": { "$ref": "#/entities/RoomBan" },
+      "description": "Kick/ban records blocking specific users from rejoining or messaging in a room."
+    },
+    "/platform_config/{configId}": {
+      "schema": { "$ref": "#/entities/PlatformSettings" },
+      "description": "Global platform configuration and pinned announcements managed by the Platform Owner."
+    },
+    "/direct_messages/{threadId}": {
+      "schema": { "$ref": "#/entities/DirectMessageThread" },
+      "description": "Private 1-on-1 direct message threads between two authenticated users."
+    },
+    "/direct_messages/{threadId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/DirectMessage" },
+      "description": "Private direct messages strictly accessible only to the two thread participants."
+    },
+    "/system_broadcasts/{broadcastId}": {
+      "schema": { "$ref": "#/entities/SystemBroadcast" },
+      "description": "Real-time colored system tags, global alerts, and room-wide notices issued exclusively by the Platform Owner."
+    }
+  }
+}

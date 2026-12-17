@@ -1,0 +1,6 @@
+{
+  "name": "TalkStage",
+  "description": "Real-time voice, video, and live stage chatroom platform inspired by classic desktop room directories.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
