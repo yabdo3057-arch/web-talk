@@ -6,6 +6,13 @@
  */
 
 import { WebSocketServer } from 'ws';
+import {
+  audit,
+  platformRoleOf,
+  rankOf,
+  resolveIdentity,
+  verifyToken,
+} from './auth.js';
 import { mediaServer } from './mediaServer.js';
 
 /**
@@ -356,7 +363,15 @@ export function attachSocketServer(httpServer) {
       roomId: null,
     };
 
+    // Messages are handled strictly in order so a verified join always completes first.
+    let messageQueue = Promise.resolve();
     ws.on('message', (buffer) => {
+      messageQueue = messageQueue
+        .then(() => handleMessage(buffer))
+        .catch((e) => console.warn('[ws] handler error:', e?.message));
+    });
+
+    const handleMessage = async (buffer) => {
       let msg;
       try {
         msg = JSON.parse(buffer.toString());
@@ -368,18 +383,39 @@ export function attachSocketServer(httpServer) {
 
       switch (msg.type) {
         case 'room:join': {
-          const { roomId, uid, nickname, role, hasCamera } = msg;
-          if (!roomId || !uid) return;
+          const { roomId, hasCamera } = msg;
+          if (!roomId || typeof roomId !== 'string') return;
 
-          const cleanUid = String(uid);
+          // Identity comes from the verified Firebase ID token, never from the client payload.
+          const decoded = await verifyToken(msg.idToken);
+          if (!decoded) {
+            sendJson(ws, { type: 'auth:error', reason: 'invalid_token' });
+            try {
+              ws.close(4001, 'Authentication required');
+            } catch {
+              // ignore
+            }
+            return;
+          }
+          const identity = await resolveIdentity(decoded, roomId);
+          const cleanUid = identity.uid;
+          const nickname = identity.nickname;
+          const role = identity.role;
+          clientMeta.platformRole = identity.platformRole;
+          clientMeta.isPlatformOwner = identity.isPlatformOwner;
+
           const banRecord = isUidRevoked(cleanUid);
-          if (banRecord && role !== 'owner' && role !== 'admin') {
+          if (
+            (banRecord || identity.isBanned) &&
+            !identity.isPlatformOwner &&
+            identity.platformRole !== 'admin'
+          ) {
             sendJson(ws, {
               type: 'session:revoked',
               uid: cleanUid,
-              banType: banRecord.banType,
-              reason: banRecord.reason,
-              expiresAt: banRecord.expiresAt,
+              banType: banRecord?.banType || 'server',
+              reason: banRecord?.reason || 'Account restricted',
+              expiresAt: banRecord?.expiresAt || 0,
             });
             try {
               ws.close(4003, 'Account restricted');
@@ -536,11 +572,46 @@ export function attachSocketServer(httpServer) {
 
         case 'mod:action': {
           if (!clientMeta.roomId || !clientMeta.uid) return;
-          if (clientMeta.role !== 'owner' && clientMeta.role !== 'admin') return;
+          const actorRank = rankOf(clientMeta.role);
+          if (actorRank < 2) return;
+
           const targetUid = String(msg.targetUid || '');
           const action = String(msg.action || '');
           const reason = String(msg.reason || '').slice(0, 200);
-          if (!targetUid || !action) return;
+          const ALLOWED = ['mute', 'unmute', 'kick', 'ban', 'server_ban'];
+          if (!targetUid || !ALLOWED.includes(action)) return;
+
+          const isBotTarget = targetUid.startsWith('bot_sim_');
+          if (!isBotTarget) {
+            // Nobody can act on themselves, on the platform owner, or on an equal/higher rank.
+            const peers = rooms.get(clientMeta.roomId);
+            const peerRole = peers?.get(targetUid)?.role;
+            const targetPlatformRole = await platformRoleOf(targetUid);
+            const targetRank = Math.max(
+              rankOf(peerRole),
+              rankOf(targetPlatformRole)
+            );
+            const denied =
+              targetUid === clientMeta.uid ||
+              targetPlatformRole === 'owner' ||
+              (!clientMeta.isPlatformOwner && targetRank >= actorRank);
+            if (denied) {
+              void audit({
+                action: `denied_${action}`,
+                roomId: clientMeta.roomId,
+                actorUid: clientMeta.uid,
+                actorNickname: clientMeta.nickname,
+                targetUid,
+              });
+              sendJson(ws, { type: 'mod:denied', action, targetUid });
+              return;
+            }
+          }
+
+          if (action === 'server_ban' && clientMeta.platformRole === 'member') {
+            // Room-level admins cannot ban people from the whole platform.
+            return;
+          }
 
           if (action === 'mute' || action === 'unmute') {
             mediaServer.setModerationMute(
@@ -553,12 +624,19 @@ export function attachSocketServer(httpServer) {
               banType: 'server',
               reason: reason || 'Server-banned by administrator',
             });
-          } else if (
-            (action === 'kick' || action === 'ban') &&
-            targetUid.startsWith('bot_sim_')
-          ) {
+          } else if ((action === 'kick' || action === 'ban') && isBotTarget) {
             clearRoomBots(clientMeta.roomId, [targetUid]);
           }
+
+          void audit({
+            action,
+            roomId: clientMeta.roomId,
+            actorUid: clientMeta.uid,
+            actorNickname: clientMeta.nickname,
+            actorRole: clientMeta.role,
+            targetUid,
+            reason,
+          });
 
           broadcastToRoom(clientMeta.roomId, {
             type: 'mod:action',
@@ -575,7 +653,7 @@ export function attachSocketServer(httpServer) {
         default:
           break;
       }
-    });
+    };
 
     ws.on('close', () => {
       leaveCurrentRoom(clientMeta);

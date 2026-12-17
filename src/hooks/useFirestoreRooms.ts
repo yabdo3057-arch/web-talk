@@ -15,6 +15,7 @@ import {
   where,
 } from 'firebase/firestore';
 import {
+  auth,
   OperationType,
   buildDmThreadId,
   clampString,
@@ -1383,6 +1384,14 @@ export function useDirectMessages(
 /**
  * Notify Node/WebSocket server to instantly revoke or restore live sessions for a UID.
  */
+async function authHeaders(): Promise<Record<string, string>> {
+  const token = await auth.currentUser?.getIdToken();
+  return {
+    'Content-Type': 'application/json',
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+}
+
 async function notifyServerSessionRevocation(
   uid: string,
   banType: string,
@@ -1392,7 +1401,7 @@ async function notifyServerSessionRevocation(
   try {
     await fetch('/api/moderation/revoke-session', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: await authHeaders(),
       body: JSON.stringify({ uid, banType, reason, expiresAt }),
     });
   } catch {
@@ -1404,7 +1413,7 @@ async function notifyServerSessionRestore(uid: string) {
   try {
     await fetch('/api/moderation/restore-session', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: await authHeaders(),
       body: JSON.stringify({ uid }),
     });
   } catch {
@@ -1416,7 +1425,7 @@ async function notifyServerSyncBots(roomId: string, bots: RoomMember[]) {
   try {
     await fetch(`/api/rooms/${encodeURIComponent(roomId)}/bots/sync`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: await authHeaders(),
       body: JSON.stringify({
         bots: bots.map((b) => ({
           uid: b.uid,
@@ -1435,7 +1444,7 @@ async function notifyServerClearBots(roomId: string, uids: string[] = []) {
   try {
     await fetch(`/api/rooms/${encodeURIComponent(roomId)}/bots/clear`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: await authHeaders(),
       body: JSON.stringify({ uids }),
     });
   } catch {
@@ -1451,7 +1460,7 @@ async function notifyServerBotSpeaking(
   try {
     await fetch(`/api/rooms/${encodeURIComponent(roomId)}/bots/speaking`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: await authHeaders(),
       body: JSON.stringify({ uid: botUid, speaking }),
     });
   } catch {

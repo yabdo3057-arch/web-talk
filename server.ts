@@ -5,9 +5,14 @@ import { fileURLToPath } from 'url';
 import { createServer as createViteServer } from 'vite';
 import { attachSocketServer } from './server/socketServer.js';
 import { mediaServer } from './server/mediaServer.js';
+import { audit, platformRoleOf, requirePlatformStaff } from './server/auth.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+
+type StaffRequest = express.Request & {
+  actor: { uid: string; nickname: string };
+};
 
 async function startServer() {
   const app = express();
@@ -35,7 +40,7 @@ async function startServer() {
   });
 
   // Real-Time Simulated Bot Broadcast & SFU Sync Endpoints
-  app.post('/api/rooms/:roomId/bots/sync', (req, res) => {
+  app.post('/api/rooms/:roomId/bots/sync', requirePlatformStaff('admin'), (req, res) => {
     const roomId = String(req.params.roomId || '').replace(/[^a-zA-Z0-9_-]/g, '');
     if (!roomId) {
       res.status(400).json({ ok: false, error: 'Invalid room ID' });
@@ -46,7 +51,7 @@ async function startServer() {
     res.json({ ok: true, roomId, ...result });
   });
 
-  app.post('/api/rooms/:roomId/bots/clear', (req, res) => {
+  app.post('/api/rooms/:roomId/bots/clear', requirePlatformStaff('admin'), (req, res) => {
     const roomId = String(req.params.roomId || '').replace(/[^a-zA-Z0-9_-]/g, '');
     if (!roomId) {
       res.status(400).json({ ok: false, error: 'Invalid room ID' });
@@ -57,7 +62,7 @@ async function startServer() {
     res.json({ ok: true, roomId, ...result });
   });
 
-  app.post('/api/rooms/:roomId/bots/speaking', (req, res) => {
+  app.post('/api/rooms/:roomId/bots/speaking', requirePlatformStaff('admin'), (req, res) => {
     const roomId = String(req.params.roomId || '').replace(/[^a-zA-Z0-9_-]/g, '');
     const botUid = String(req.body?.uid || '').replace(/[^a-zA-Z0-9_-]/g, '');
     const speaking = Boolean(req.body?.speaking);
@@ -70,10 +75,14 @@ async function startServer() {
   });
 
   // Server-Side Session Revocation for Banned / Locked Accounts
-  app.post('/api/moderation/revoke-session', (req, res) => {
+  app.post('/api/moderation/revoke-session', requirePlatformStaff('admin'), async (req, res) => {
     const uid = String(req.body?.uid || '').replace(/[^a-zA-Z0-9_-]/g, '');
     if (!uid) {
       res.status(400).json({ ok: false, error: 'Invalid user ID' });
+      return;
+    }
+    if (uid === (req as StaffRequest).actor.uid || (await platformRoleOf(uid)) === 'owner') {
+      res.status(403).json({ ok: false, error: 'The platform owner cannot be restricted' });
       return;
     }
     const banType = String(req.body?.banType || 'server').slice(0, 32);
@@ -85,16 +94,30 @@ async function startServer() {
       reason,
       expiresAt,
     });
+    void audit({
+      action: 'revoke_session',
+      actorUid: (req as StaffRequest).actor.uid,
+      actorNickname: (req as StaffRequest).actor.nickname,
+      targetUid: uid,
+      banType,
+      reason,
+    });
     res.json({ ok: true, uid, ...result });
   });
 
-  app.post('/api/moderation/restore-session', (req, res) => {
+  app.post('/api/moderation/restore-session', requirePlatformStaff('admin'), (req, res) => {
     const uid = String(req.body?.uid || '').replace(/[^a-zA-Z0-9_-]/g, '');
     if (!uid) {
       res.status(400).json({ ok: false, error: 'Invalid user ID' });
       return;
     }
     socketController.restoreUserSession(uid);
+    void audit({
+      action: 'restore_session',
+      actorUid: (req as StaffRequest).actor.uid,
+      actorNickname: (req as StaffRequest).actor.nickname,
+      targetUid: uid,
+    });
     res.json({ ok: true, uid });
   });
 

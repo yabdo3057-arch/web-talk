@@ -26,6 +26,7 @@ import {
 } from 'firebase/firestore';
 import {
   OWNER_NICKNAME,
+  isReservedNickname,
   OperationType,
   auth,
   clampString,
@@ -553,6 +554,9 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({
         password
       );
       const uid = cred.user.uid;
+      if (isReservedNickname(nickname)) {
+        throw new Error('This nickname is reserved.');
+      }
       const rawNick = nickname.trim() || `Stage_${uid.slice(0, 6)}`;
       const cleanNick = clampString(
         rawNick.length >= 2 ? rawNick : `${rawNick}_ts`,

@@ -1,3 +1,4 @@
+import { auth } from '../lib/firebase';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FloatingStageMessage } from '../types/talkstage';
 
@@ -88,15 +89,14 @@ export function useRoomSocket({
             return;
           }
           setConnected(true);
-          ws.send(
-            JSON.stringify({
-              type: 'room:join',
-              roomId,
-              uid,
-              nickname,
-              role,
+          // The server derives uid / nickname / role from this verified token.
+          void auth.currentUser
+            ?.getIdToken()
+            .then((idToken) => {
+              if (closed || revoked || ws.readyState !== WebSocket.OPEN) return;
+              ws.send(JSON.stringify({ type: 'room:join', roomId, idToken }));
             })
-          );
+            .catch(() => ws.close());
         };
 
         ws.onmessage = (event) => {

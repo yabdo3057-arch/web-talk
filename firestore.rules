@@ -36,9 +36,15 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
+    // The platform owner is whoever carries the server-issued `owner` custom claim
+    // (set once with scripts/set-owner-claim.mjs). No email address appears in the rules.
     function isPlatformOwner() {
-      return isVerified() &&
-        request.auth.token.email == 'yabdo3057@gmail.com';
+      return isVerified() && request.auth.token.owner == true;
+    }
+
+    // Names that only the platform owner may use (blocks impersonation).
+    function isReservedNickname(n) {
+      return n is string && n.lower() in ['geo', 'g e o', 'g_e_o', 'geo.', 'g-e-o'];
     }
 
     function isAdmin() {
@@ -456,6 +462,12 @@ service cloud.firestore {
     // =========================================================================
     // Collection 1: Public User Profiles (/profiles/{userId}) - ZERO PII
     // =========================================================================
+    // Immutable audit trail written only by the server (Admin SDK). Owner can read.
+    match /platform_audit/{entryId} {
+      allow read: if isPlatformOwner();
+      allow write: if false;
+    }
+
     match /profiles/{userId} {
       allow get: if isSignedIn() && isValidId(userId);
       allow list: if isSignedIn() && (isAdmin() || resource.data.isBanned == false);
@@ -463,6 +475,7 @@ service cloud.firestore {
       allow create: if isSignedIn() &&
         isValidId(userId) &&
         isValidProfile(incoming(), userId) &&
+        (isPlatformOwner() || !isReservedNickname(incoming().nickname)) &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time &&
         (
@@ -485,6 +498,7 @@ service cloud.firestore {
       allow update: if isSignedIn() &&
         isValidId(userId) &&
         isValidProfile(incoming(), userId) &&
+        (isPlatformOwner() || !isReservedNickname(incoming().nickname)) &&
         incoming().uid == existing().uid &&
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&

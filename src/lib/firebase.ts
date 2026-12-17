@@ -6,6 +6,12 @@ import firebaseConfig from '../../firebase-applet-config.json';
 
 export const OWNER_NICKNAME = 'Geo';
 
+/** Names only the platform owner may use. The Firestore rules enforce the same list. */
+const RESERVED_NICKNAMES = ['geo', 'g e o', 'g_e_o', 'geo.', 'g-e-o'];
+export function isReservedNickname(value: string | undefined | null): boolean {
+  return RESERVED_NICKNAMES.includes((value || '').trim().toLowerCase());
+}
+
 export const FIREBASE_PROJECT_ID = firebaseConfig.projectId;
 export const FIRESTORE_DATABASE_ID = firebaseConfig.firestoreDatabaseId;
 
@@ -154,6 +160,9 @@ export function sanitizePublicNickname(
   isOwner = false
 ): string {
   const clean = (candidate || '').trim();
+  if (!isOwner && isReservedNickname(clean)) {
+    return getMaskedStageHandle(uid || 'member', false);
+  }
   if (clean.length >= 2 && !clean.includes('@')) {
     return clampString(clean, 32);
   }
