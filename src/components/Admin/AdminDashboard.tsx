@@ -275,7 +275,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         );
       })
       .sort((a, b) => {
-        const order = { owner: 0, admin: 1, member: 2 };
+        const order: Record<string, number> = { owner: 0, superAdmin: 1, admin: 2, member: 3 };
         if (order[a.platformRole] !== order[b.platformRole]) {
           return order[a.platformRole] - order[b.platformRole];
         }

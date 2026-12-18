@@ -128,7 +128,7 @@ service cloud.firestore {
     }
 
     function isValidRole(role) {
-      return role is string && role in ['owner', 'admin', 'member'];
+      return role is string && role in ['owner', 'superAdmin', 'admin', 'member'];
     }
 
     function roomExists(roomId) {
@@ -141,6 +141,31 @@ service cloud.firestore {
         get(/databases/$(database)/documents/rooms/$(roomId)).data.ownerId == request.auth.uid;
     }
 
+    // ---- Room-level hierarchy: Room Owner > Super Admin > Admin > Member ----
+    function roomMemberPath(roomId, uid) {
+      return /databases/$(database)/documents/rooms/$(roomId)/members/$(uid);
+    }
+    function roomRoleOf(roomId, uid) {
+      return exists(roomMemberPath(roomId, uid))
+        ? get(roomMemberPath(roomId, uid)).data.role
+        : 'none';
+    }
+    // Room Owner, Super Admin or Admin of this room (or a platform admin).
+    function isRoomStaff(roomId) {
+      return isVerified() && (
+        isAdmin() ||
+        isRoomOwner(roomId) ||
+        roomRoleOf(roomId, request.auth.uid) in ['superAdmin', 'admin', 'owner']
+      );
+    }
+    // Staff may act on ordinary members only (never on owner / super admin / admin).
+    function isOrdinaryMember(roomId, uid) {
+      return !(roomRoleOf(roomId, uid) in ['owner', 'superAdmin', 'admin']);
+    }
+    function isBouncedFromRoom(roomId, uid) {
+      return exists(/databases/$(database)/documents/rooms/$(roomId)/bounces/$(uid)) &&
+        get(/databases/$(database)/documents/rooms/$(roomId)/bounces/$(uid)).data.expiresAt > request.time;
+    }
     function isBannedFromRoom(roomId, uid) {
       return exists(/databases/$(database)/documents/rooms/$(roomId)/bans/$(uid));
     }
@@ -305,7 +330,8 @@ service cloud.firestore {
         data.keys().hasOnly([
           'uid', 'roomId', 'nickname', 'initials', 'avatarUrl', 'role',
           'nickColor', 'nickGradient', 'isVip', 'hasCamera', 'isHandRaised',
-          'handRaisedAt', 'isMuted', 'camImage', 'joinedAt', 'updatedAt'
+          'handRaisedAt', 'isMuted', 'restrictVoice', 'restrictVideo', 'restrictText',
+          'camImage', 'joinedAt', 'updatedAt'
         ]) &&
         isValidId(data.uid) && data.uid == memberId &&
         isValidId(data.roomId) && data.roomId == roomId &&
@@ -320,6 +346,9 @@ service cloud.firestore {
         data.isHandRaised is bool &&
         data.handRaisedAt is number && data.handRaisedAt >= 0 &&
         (!('isMuted' in data) || data.isMuted is bool) &&
+        (!('restrictVoice' in data) || data.restrictVoice is bool) &&
+        (!('restrictVideo' in data) || data.restrictVideo is bool) &&
+        (!('restrictText' in data) || data.restrictText is bool) &&
         data.camImage is string && data.camImage.size() <= 500 &&
         data.joinedAt is timestamp &&
         data.updatedAt is timestamp;
@@ -570,6 +599,32 @@ service cloud.firestore {
         isPlatformOwner() ||
         (isAdmin() && userId.matches('^bot_sim_[a-zA-Z0-9_\\-]+$'))
       );
+
+      // Pal list, blocked users and followed rooms: private to the profile owner.
+      match /pals/{palId} {
+        allow read, delete: if isVerified() && request.auth.uid == userId;
+        allow create: if isVerified() && request.auth.uid == userId &&
+          isValidId(palId) && palId != userId &&
+          incoming().keys().hasOnly(['palId', 'createdAt']) &&
+          incoming().palId == palId && incoming().createdAt == request.time;
+        allow update: if false;
+      }
+      match /blocked/{blockedId} {
+        allow read, delete: if isVerified() && request.auth.uid == userId;
+        allow create: if isVerified() && request.auth.uid == userId &&
+          isValidId(blockedId) && blockedId != userId &&
+          incoming().keys().hasOnly(['blockedId', 'createdAt']) &&
+          incoming().blockedId == blockedId && incoming().createdAt == request.time;
+        allow update: if false;
+      }
+      match /followedRooms/{followedRoomId} {
+        allow read, delete: if isVerified() && request.auth.uid == userId;
+        allow create: if isVerified() && request.auth.uid == userId &&
+          isValidId(followedRoomId) &&
+          incoming().keys().hasOnly(['roomId', 'createdAt']) &&
+          incoming().roomId == followedRoomId && incoming().createdAt == request.time;
+        allow update: if false;
+      }
     }
 
     // =========================================================================
@@ -720,6 +775,7 @@ service cloud.firestore {
           roomExists(roomId) &&
           !isGloballyRestricted(request.auth.uid) &&
           !isBannedFromRoom(roomId, request.auth.uid) &&
+          !isBouncedFromRoom(roomId, request.auth.uid) &&
           (
             isAdmin() ||
             (memberId == request.auth.uid && (
@@ -749,10 +805,22 @@ service cloud.firestore {
             (isRoomOwner(roomId) && incoming().diff(existing()).affectedKeys().hasOnly([
               'role', 'isMuted', 'hasCamera', 'isHandRaised', 'handRaisedAt', 'updatedAt'
             ])) ||
+            // Tier 1c: Room Admin / Super Admin: mic, hands and red dot on ORDINARY members only.
+            (isRoomStaff(roomId) &&
+              memberId != request.auth.uid &&
+              isOrdinaryMember(roomId, memberId) &&
+              incoming().role == existing().role &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'isMuted', 'isHandRaised', 'handRaisedAt',
+                'restrictVoice', 'restrictVideo', 'restrictText', 'updatedAt'
+              ])) ||
             // Tier 2: Participant updating own camera / hand-raise / syncing authoritative profile nickname
             (memberId == request.auth.uid &&
               incoming().role == existing().role &&
               (!('isMuted' in existing()) || incoming().isMuted == existing().isMuted) &&
+              (!('restrictVoice' in existing()) || incoming().restrictVoice == existing().restrictVoice) &&
+              (!('restrictVideo' in existing()) || incoming().restrictVideo == existing().restrictVideo) &&
+              (!('restrictText' in existing()) || incoming().restrictText == existing().restrictText) &&
               incoming().nickname == get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.nickname &&
               incoming().diff(existing()).affectedKeys().hasOnly([
                 'hasCamera', 'isHandRaised', 'handRaisedAt', 'nickname',
@@ -764,7 +832,8 @@ service cloud.firestore {
         allow delete: if isVerified() &&
           isValidId(roomId) &&
           isValidId(memberId) &&
-          (memberId == request.auth.uid || isAdmin() || isRoomOwner(roomId));
+          (memberId == request.auth.uid || isAdmin() || isRoomOwner(roomId) ||
+            (isRoomStaff(roomId) && isOrdinaryMember(roomId, memberId)));
       }
 
       // -----------------------------------------------------------------------
@@ -788,7 +857,7 @@ service cloud.firestore {
         allow delete: if isVerified() &&
           isValidId(roomId) &&
           isValidId(messageId) &&
-          (isAdmin() || isRoomOwner(roomId) || existing().senderId == request.auth.uid);
+          (isRoomStaff(roomId) || existing().senderId == request.auth.uid);
       }
 
       // -----------------------------------------------------------------------
@@ -810,20 +879,102 @@ service cloud.firestore {
           isValidRoomBan(incoming(), roomId, targetUid) &&
           incoming().createdAt == request.time &&
           roomExists(roomId) &&
-          (isAdmin() || isRoomOwner(roomId));
+          (isAdmin() || isRoomOwner(roomId) ||
+            (isRoomStaff(roomId) && isOrdinaryMember(roomId, targetUid)));
 
         allow update: if false;
 
         allow delete: if isVerified() &&
           isValidId(roomId) &&
           isValidId(targetUid) &&
-          (isAdmin() || isRoomOwner(roomId));
+          isRoomStaff(roomId);
+      }
+
+      // -----------------------------------------------------------------------
+      // Subcollection 4d: Bounces = 24h kick (/rooms/{roomId}/bounces/{targetUid})
+      // -----------------------------------------------------------------------
+      match /bounces/{targetUid} {
+        allow get: if isSignedIn() && isValidId(targetUid) &&
+          (request.auth.uid == targetUid || isRoomStaff(roomId));
+        allow list: if isSignedIn() && isRoomStaff(roomId);
+
+        allow create: if isVerified() &&
+          isValidId(roomId) &&
+          isValidId(targetUid) &&
+          roomExists(roomId) &&
+          incoming().keys().hasOnly(['uid', 'roomId', 'byUid', 'expiresAt', 'createdAt']) &&
+          incoming().uid == targetUid &&
+          incoming().roomId == roomId &&
+          incoming().byUid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().expiresAt is timestamp &&
+          incoming().expiresAt > request.time &&
+          incoming().expiresAt <= request.time + duration.value(24, 'h') &&
+          isRoomStaff(roomId) &&
+          (isAdmin() || isRoomOwner(roomId) || isOrdinaryMember(roomId, targetUid));
+
+        allow update: if false;
+        allow delete: if isVerified() && isRoomStaff(roomId);
+      }
+
+      // -----------------------------------------------------------------------
+      // Subcollection 4e: Admin Monitor log. Written by the server only; the Room Owner reads it.
+      // -----------------------------------------------------------------------
+      match /admin_log/{entryId} {
+        allow read: if isVerified() && (isPlatformOwner() || isRoomOwner(roomId));
+        allow write: if false;
       }
     }
 
     // =========================================================================
     // Collection 5: Platform Global Settings & Pinned Announcements
     // =========================================================================
+    // =========================================================================
+    // Collection 5a: Tag registry (the letter circles / stars next to names)
+    // =========================================================================
+    match /tag_definitions/{tagId} {
+      allow get, list: if isSignedIn();
+      allow create, update: if isPlatformOwner() &&
+        isValidId(tagId) &&
+        incoming().keys().hasOnly(['id', 'kind', 'label', 'letter', 'color', 'rank']) &&
+        incoming().id == tagId &&
+        incoming().kind in ['role', 'subscription', 'staff', 'custom'] &&
+        incoming().label is string && incoming().label.size() >= 1 && incoming().label.size() <= 32 &&
+        incoming().letter is string && incoming().letter.size() >= 1 && incoming().letter.size() <= 3 &&
+        incoming().color is string && incoming().color.matches('^#[0-9a-fA-F]{6}$') &&
+        incoming().rank is number && incoming().rank >= 0 && incoming().rank <= 1000;
+      allow delete: if isPlatformOwner();
+    }
+
+    // =========================================================================
+    // Collection 5c: User reports (create by users, review by platform staff)
+    // =========================================================================
+    match /reports/{reportId} {
+      allow create: if isVerified() &&
+        isValidId(reportId) &&
+        incoming().keys().hasOnly(['reporterId', 'targetUid', 'roomId', 'reason', 'status', 'createdAt']) &&
+        incoming().reporterId == request.auth.uid &&
+        isValidId(incoming().targetUid) &&
+        incoming().targetUid != request.auth.uid &&
+        (!('roomId' in incoming()) || isValidId(incoming().roomId)) &&
+        incoming().reason is string && incoming().reason.size() >= 3 && incoming().reason.size() <= 500 &&
+        incoming().status == 'open' &&
+        incoming().createdAt == request.time;
+      allow read: if isAdmin();
+      allow update: if isAdmin() &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'reviewedBy', 'reviewedAt']) &&
+        incoming().status in ['open', 'reviewed', 'dismissed', 'actioned'];
+      allow delete: if false;
+    }
+
+    // =========================================================================
+    // Collection 5d: Weekly gift leaderboard (written by Cloud Functions only)
+    // =========================================================================
+    match /leaderboard_weekly/{weekId}/entries/{uid} {
+      allow read: if isSignedIn();
+      allow write: if false;
+    }
+
     match /platform_config/{configId} {
       allow get: if isSignedIn() && isValidId(configId);
       allow list: if false;

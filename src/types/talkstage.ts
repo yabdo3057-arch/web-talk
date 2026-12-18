@@ -23,7 +23,37 @@ export type AgeRating = 'G' | 'R' | 'A';
 
 export type OnlineStatus = 'Online' | 'Away' | 'Invisible';
 
-export type MemberRole = 'owner' | 'admin' | 'member';
+/** Room-level tiers (Paltalk): Room Owner > Super Admin > Admin > Member. */
+export type MemberRole = 'owner' | 'superAdmin' | 'admin' | 'member';
+
+/** Who may assign / remove room Admins (the room owner chooses). */
+export type AdminAssignPolicy = 'owner' | 'superAdminAndOwner';
+
+/** How the room mic is shared: raise-hand queue or free-for-all. */
+export type MicMode = 'queue' | 'free';
+
+/** Kinds of visible tag (the colored letter circle / star next to a name). */
+export type TagKind = 'role' | 'subscription' | 'staff' | 'custom';
+
+/** Tags are data (collection `tag_definitions`), so the owner can add/edit them. */
+export interface TagDefinition {
+  id: string;
+  kind: TagKind;
+  label: string;
+  /** One or two characters shown in the circle, e.g. "A" or "VIP". */
+  letter: string;
+  /** Hex color of the circle. */
+  color: string;
+  /** Sort / precedence; higher shows first. */
+  rank: number;
+}
+
+/** Red dot (Paltalk "Restrict"): an admin limits what a member may do in a room. */
+export interface MemberRestrictions {
+  restrictVoice?: boolean;
+  restrictVideo?: boolean;
+  restrictText?: boolean;
+}
 
 export type BanType = 'none' | 'temporary' | 'permanent' | 'server';
 
@@ -165,6 +195,9 @@ export interface RoomMember {
   isHandRaised: boolean;
   handRaisedAt: number;
   isMuted?: boolean;
+  restrictVoice?: boolean;
+  restrictVideo?: boolean;
+  restrictText?: boolean;
   camImage?: string;
   camLabel?: string;
 }
