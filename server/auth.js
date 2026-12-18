@@ -16,7 +16,7 @@ if (!getApps().length) initializeApp({ projectId: cfg.projectId });
 const adminAuth = getAuth();
 const db = getFirestore(cfg.firestoreDatabaseId);
 
-export const ROLE_RANK = { member: 1, admin: 2, owner: 3 };
+export const ROLE_RANK = { member: 1, admin: 2, superAdmin: 3, owner: 4 };
 export const rankOf = (role) => ROLE_RANK[role] || 1;
 
 export async function verifyToken(idToken) {
@@ -66,7 +66,7 @@ export async function resolveIdentity(decoded, roomId = '') {
     if (!owner && admin?.exists) identity.platformRole = 'admin';
     if (member?.exists) {
       const r = member.get('role');
-      if (r === 'owner' || r === 'admin') identity.roomRole = r;
+      if (r === 'owner' || r === 'superAdmin' || r === 'admin') identity.roomRole = r;
     }
     if (room?.exists && room.get('ownerId') === uid) identity.roomRole = 'owner';
     identity.role = [identity.platformRole, identity.roomRole].sort(
@@ -97,6 +97,10 @@ export async function audit(entry) {
   console.log('[audit]', JSON.stringify({ ...entry }));
   try {
     await db.collection('platform_audit').add(record);
+    // Admin Monitor: the Room Owner can read what admins did in their own room.
+    if (typeof entry.roomId === 'string' && entry.roomId) {
+      await db.collection(`rooms/${entry.roomId}/admin_log`).add(record);
+    }
   } catch (e) {
     console.warn('[audit] could not persist:', e?.message);
   }
