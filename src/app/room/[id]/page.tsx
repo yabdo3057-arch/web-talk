@@ -1187,7 +1187,7 @@ export default function LiveRoomPage({
       </div>
 
       {/* Main Split Workspace: 75% Left/Center Stage + 25% Right Sidebar */}
-      <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden relative">
+      <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden relative">
         {giftToast && (
           <div className="absolute top-3 left-1/2 -translate-x-1/2 z-40 px-4 py-2 rounded-lg bg-slate-900/95 dark:bg-[#192235]/95 border border-amber-500/40 text-slate-50 shadow-xl flex items-center gap-2 text-xs font-medium">
             <span className="text-base leading-none">{giftToast.icon}</span>
@@ -1198,9 +1198,10 @@ export default function LiveRoomPage({
         {/* LEFT/CENTER MAIN STAGE (75% width on desktop) */}
         <section
           aria-label="Main video stage and live chat"
-          className="w-full lg:w-[75%] flex-1 min-w-0 min-h-0 flex flex-col border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-slate-800/90"
+          className="w-full lg:w-[75%] lg:flex-1 shrink-0 lg:shrink min-w-0 min-h-[78dvh] lg:min-h-0 flex flex-col border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-slate-800/90"
         >
           {/* TOP HALF: 8-Webcam Live Stage Grid */}
+          <div className="max-h-[42dvh] overflow-y-auto shrink-0 lg:max-h-none lg:overflow-visible lg:shrink lg:flex-1 lg:min-h-0 lg:flex lg:flex-col">
           <StageCameras
             slots={webcamSlots}
             liveNicknames={resolvedNicknames}
@@ -1220,8 +1221,10 @@ export default function LiveRoomPage({
             }
             onMediaProduceChange={emitMediaProduce}
           />
+          </div>
 
           {/* BOTTOM HALF: Live Firestore Chat, System Tags, Whispers & Floating Messages */}
+          <div className="flex-1 min-h-[300px] lg:min-h-0 flex flex-col">
           <RoomChat
             roomId={room.id}
             roomTitle={room.title}
@@ -1247,6 +1250,7 @@ export default function LiveRoomPage({
               setGodModeContext({ member, x, y })
             }
           />
+          </div>
         </section>
 
         {/* RIGHT SIDEBAR (25% width - Stage Mic Queue & Hierarchical Members) */}
