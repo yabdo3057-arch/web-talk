@@ -15,6 +15,7 @@ import { computeInitials, sanitizePublicNickname } from '../../lib/firebase';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { AudioEqualizer } from '../AudioEqualizer';
 import { AdminRedBadge, RoyalCrownBadge } from '../ui/RoyalCrownBadge';
+import { RedDot, TagBadge, tagIdForMember } from '../ui/TagBadge';
 import { ActiveDmTarget } from '../DirectMessageDrawer';
 
 interface MembersListProps {
@@ -62,13 +63,14 @@ export const MembersList: React.FC<MembersListProps> = ({
     });
   }, [members, liveNicknames]);
 
-  const { owners, admins, regularMembers } = useMemo(() => {
+  const { owners, superAdmins, admins, regularMembers } = useMemo(() => {
     const q = memberSearch.trim().toLowerCase();
     const filtered = resolvedMembers
       .filter((m) => (q ? m.nickname.toLowerCase().includes(q) : true))
       .sort((a, b) => a.nickname.localeCompare(b.nickname));
     return {
       owners: filtered.filter((m) => m.role === 'owner'),
+      superAdmins: filtered.filter((m) => m.role === 'superAdmin'),
       admins: filtered.filter((m) => m.role === 'admin'),
       regularMembers: filtered.filter((m) => m.role === 'member'),
     };
@@ -81,6 +83,13 @@ export const MembersList: React.FC<MembersListProps> = ({
       items: owners,
       headerIcon: <RoyalCrownBadge size="xs" />,
       accentText: 'text-amber-600 dark:text-amber-400',
+    },
+    {
+      key: 'superAdmin',
+      title: t('superAdminsSection'),
+      items: superAdmins,
+      headerIcon: <AdminRedBadge size="xs" />,
+      accentText: 'text-red-700 dark:text-red-400',
     },
     {
       key: 'admin',
@@ -176,17 +185,12 @@ export const MembersList: React.FC<MembersListProps> = ({
                         className="group px-2 py-1.5 rounded-md hover:bg-slate-100 dark:hover:bg-[#161D2B] flex items-center justify-between gap-2 transition-colors cursor-context-menu"
                       >
                         <div className="flex items-center gap-1.5 min-w-0">
-                          {member.role === 'owner' ? (
-                            <RoyalCrownBadge size="xs" label="Room / Platform Owner" />
-                          ) : member.role === 'admin' ? (
-                            <AdminRedBadge size="xs" label="Room Admin" />
-                          ) : member.isVip ? (
-                            <RoyalCrownBadge
-                              size="xs"
-                              label="VIP Member"
-                              className="opacity-75"
-                            />
-                          ) : null}
+                          <TagBadge tagId={tagIdForMember(member)} />
+                          <RedDot
+                            voice={member.restrictVoice}
+                            video={member.restrictVideo}
+                            text={member.restrictText}
+                          />
 
                           <span
                             className={`text-xs font-medium truncate ${getNickStyleClass(

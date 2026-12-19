@@ -24,7 +24,7 @@ import { CHAT_TEXT_COLORS } from '../../data/mockData';
 import { getNickStyleClass } from '../../data/customizations';
 import { computeInitials, sanitizePublicNickname } from '../../lib/firebase';
 import { useLanguage } from '../../contexts/LanguageContext';
-import { AdminRedBadge, RoyalCrownBadge } from '../ui/RoyalCrownBadge';
+import { TagBadge, tagIdForMember } from '../ui/TagBadge';
 
 interface RoomChatProps {
   roomId: string;
@@ -564,13 +564,9 @@ export const RoomChat: React.FC<RoomChatProps> = ({
                       onContextUser ? 'cursor-context-menu' : ''
                     }`}
                   >
-                    {msg.senderRole === 'owner' ? (
-                      <RoyalCrownBadge size="xs" />
-                    ) : msg.senderRole === 'admin' ? (
-                      <AdminRedBadge size="xs" />
-                    ) : msg.isVip ? (
-                      <RoyalCrownBadge size="xs" className="opacity-75" />
-                    ) : null}
+                    <TagBadge
+                      tagId={tagIdForMember({ role: msg.senderRole, isVip: msg.isVip })}
+                    />
                     <span
                       className={`font-semibold ${
                         onContextUser ? 'hover:underline' : ''
