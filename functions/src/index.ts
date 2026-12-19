@@ -44,7 +44,7 @@ export const getLiveKitToken = onCall(
       throw new HttpsError("permission-denied", "You are banned.");
     }
 
-    const canPublish = member.get("isMuted") !== true;
+    const canPublish = member.get("isMuted") !== true && member.get("restrictVoice") !== true;
     const name = String(profile.get("nickname") ?? member.get("nickname") ?? uid).slice(0, 40);
 
     const at = new AccessToken(LIVEKIT_API_KEY.value(), LIVEKIT_API_SECRET.value(), {

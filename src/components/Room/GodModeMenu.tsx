@@ -33,6 +33,8 @@ interface GodModeMenuProps {
   isPlatformOwner: boolean;
   isAdmin: boolean;
   isRoomOwner: boolean;
+  /** Room Admin / Super Admin: moderates ordinary members only. */
+  isRoomStaff?: boolean;
   targetProfileLocked?: boolean;
   onClose: () => void;
   onToggleMute: (member: RoomMember) => Promise<void> | void;
@@ -41,8 +43,19 @@ interface GodModeMenuProps {
   onWhisper: (member: RoomMember) => void;
   onSetRoomRole: (
     member: RoomMember,
-    nextRole: 'admin' | 'member'
+    nextRole: 'superAdmin' | 'admin' | 'member'
   ) => Promise<void> | void;
+  /** Red dot: restrict / allow voice, video or text for a member. */
+  onSetRestriction?: (
+    member: RoomMember,
+    patch: {
+      restrictVoice?: boolean;
+      restrictVideo?: boolean;
+      restrictText?: boolean;
+    }
+  ) => Promise<void> | void;
+  /** Bounce: 24 hour kick. */
+  onBounce?: (member: RoomMember) => Promise<void> | void;
   onKick: (member: RoomMember) => Promise<void> | void;
   onBanFromStage: (member: RoomMember) => Promise<void> | void;
   onGlobalBan?: (member: RoomMember) => Promise<void> | void;
@@ -64,6 +77,7 @@ export const GodModeMenu: React.FC<GodModeMenuProps> = ({
   isPlatformOwner,
   isAdmin,
   isRoomOwner,
+  isRoomStaff = false,
   targetProfileLocked = false,
   onClose,
   onToggleMute,
@@ -73,6 +87,8 @@ export const GodModeMenu: React.FC<GodModeMenuProps> = ({
   onSetRoomRole,
   onKick,
   onBanFromStage,
+  onSetRestriction,
+  onBounce,
   onGlobalBan,
   onInspectUser,
   onToggleLockNickname,
@@ -130,7 +146,9 @@ export const GodModeMenu: React.FC<GodModeMenuProps> = ({
   const isCurrentSpeaker = currentSpeakerId === member.uid;
   const canModerateTarget =
     !isSelf &&
-    (isPlatformOwner || ((isAdmin || isRoomOwner) && member.role !== 'owner'));
+    (isPlatformOwner ||
+      ((isAdmin || isRoomOwner) && member.role !== 'owner') ||
+      (isRoomStaff && member.role === 'member'));
 
   const canPromoteRoomAdmin =
     !isSelf &&
@@ -289,6 +307,44 @@ export const GodModeMenu: React.FC<GodModeMenuProps> = ({
             )}
           </button>
 
+          {onSetRestriction && (
+            <div className="px-2.5 py-1.5 rounded-lg border border-slate-100 dark:border-slate-800/90 space-y-1">
+              <div className="flex items-center gap-1.5 text-[11px] font-semibold text-red-600 dark:text-red-400">
+                <span className="w-2 h-2 rounded-full bg-red-600" />
+                <span>Red dot</span>
+              </div>
+              <div className="flex gap-1">
+                {(
+                  [
+                    ['restrictVoice', 'Voice'],
+                    ['restrictVideo', 'Video'],
+                    ['restrictText', 'Text'],
+                  ] as const
+                ).map(([key, label]) => {
+                  const on = Boolean(member[key]);
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      role="menuitem"
+                      onClick={() =>
+                        runAndClose(() => onSetRestriction(member, { [key]: !on }))
+                      }
+                      className={`flex-1 px-1.5 py-1 rounded-md text-[11px] font-medium border transition-colors ${
+                        on
+                          ? 'bg-red-600 text-white border-red-600'
+                          : 'text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-red-500/10'
+                      }`}
+                    >
+                      {label}
+                      {on ? ' ✕' : ''}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {canPromoteRoomAdmin && (
             <button
               type="button"
@@ -316,12 +372,49 @@ export const GodModeMenu: React.FC<GodModeMenuProps> = ({
               )}
             </button>
           )}
+
+          {!isSelf &&
+            (isPlatformOwner || isRoomOwner) &&
+            member.role !== 'owner' && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() =>
+                  runAndClose(() =>
+                    onSetRoomRole(
+                      member,
+                      member.role === 'superAdmin' ? 'member' : 'superAdmin'
+                    )
+                  )
+                }
+                className="w-full px-2.5 py-1.5 rounded-lg text-start text-slate-700 dark:text-slate-200 hover:bg-red-500/12 hover:text-red-700 dark:hover:text-red-300 flex items-center gap-2 transition-colors"
+              >
+                <Shield className="w-3.5 h-3.5 text-red-700 shrink-0" />
+                <span>
+                  {member.role === 'superAdmin'
+                    ? 'Remove Super Admin'
+                    : 'Make Super Admin'}
+                </span>
+              </button>
+            )}
         </div>
       )}
 
       {/* Kick, Room Ban & Server-Side Ban Controls */}
       {canModerateTarget && (
         <div className="p-1.5 border-t border-slate-100 dark:border-slate-800/90 space-y-0.5">
+          {onBounce && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => runAndClose(() => onBounce(member))}
+              className="w-full px-2.5 py-1.5 rounded-lg text-start text-orange-700 dark:text-orange-300 hover:bg-orange-500/15 flex items-center gap-2 transition-colors font-medium"
+            >
+              <UserMinus className="w-3.5 h-3.5 shrink-0" />
+              <span>Bounce (24h)</span>
+            </button>
+          )}
+
           <button
             type="button"
             role="menuitem"
