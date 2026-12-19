@@ -13,6 +13,7 @@ import {
   setDoc,
   updateDoc,
   where,
+  writeBatch,
 } from 'firebase/firestore';
 import {
   auth,
@@ -538,7 +539,12 @@ export function useLiveRoomSession(
   const [isSelfMutedByMod, setIsSelfMutedByMod] = useState(false);
 
   const isRoomOwner = room.ownerId === currentUser.id;
-  const canModerate = isPlatformOwner || isAdmin || isRoomOwner;
+  // Room Admins / Super Admins moderate ordinary members, like Paltalk admins do.
+  const isRoomStaff = members.some(
+    (m) =>
+      m.uid === currentUser.id && (m.role === 'admin' || m.role === 'superAdmin')
+  );
+  const canModerate = isPlatformOwner || isAdmin || isRoomOwner || isRoomStaff;
 
   // 1. Watch own ban status in real time — immediately eject if banned!
   useEffect(() => {
@@ -930,12 +936,16 @@ export function useLiveRoomSession(
       );
       const path = `rooms/${room.id}/messages/${msgId}`;
       const myMember = members.find((m) => m.uid === currentUser.id);
+      // Red dot (text): the member may not post chat or whispers (system lines still pass).
+      if (myMember?.restrictText && (opts.type ?? 'message') !== 'system') return;
       const senderRole: MemberRole =
         isPlatformOwner || isRoomOwner
           ? 'owner'
-          : isAdmin || myMember?.role === 'admin'
-            ? 'admin'
-            : 'member';
+          : myMember?.role === 'superAdmin'
+            ? 'superAdmin'
+            : isAdmin || myMember?.role === 'admin'
+              ? 'admin'
+              : 'member';
 
       try {
         await setDoc(doc(db, 'rooms', room.id, 'messages', msgId), {
@@ -1165,7 +1175,7 @@ export function useLiveRoomSession(
   );
 
   const setMemberRoomRole = useCallback(
-    async (target: RoomMember, nextRole: 'admin' | 'member') => {
+    async (target: RoomMember, nextRole: 'superAdmin' | 'admin' | 'member') => {
       if (
         !canModerate ||
         target.uid === currentUser.id ||
@@ -1241,8 +1251,96 @@ export function useLiveRoomSession(
     [room.id]
   );
 
+  /** Red dot: restrict (or restore) voice / video / text for one member. */
+  const setMemberRestriction = useCallback(
+    async (
+      target: RoomMember,
+      patch: {
+        restrictVoice?: boolean;
+        restrictVideo?: boolean;
+        restrictText?: boolean;
+      }
+    ) => {
+      if (!canModerate || target.uid === currentUser.id) return;
+      const memberPath = `rooms/${room.id}/members/${target.uid}`;
+      try {
+        await updateDoc(doc(db, 'rooms', room.id, 'members', target.uid), {
+          ...patch,
+          updatedAt: serverTimestamp(),
+        });
+        const parts = Object.entries(patch)
+          .map(
+            ([key, on]) =>
+              `${key.replace('restrict', '').toLowerCase()} ${on ? 'restricted' : 'allowed'}`
+          )
+          .join(', ');
+        await sendMessage({
+          type: 'system',
+          text: `${target.nickname} (Red Dot): ${parts} by ${currentUser.nickname}.`,
+        });
+      } catch (err) {
+        handleFirestoreError(err, OperationType.UPDATE, memberPath);
+      }
+    },
+    [canModerate, room.id, currentUser, sendMessage]
+  );
+
+  /** Bounce: kick for 24 hours (the member cannot rejoin until it expires). */
+  const bounceMember = useCallback(
+    async (target: RoomMember) => {
+      if (!canModerate || target.uid === currentUser.id) return;
+      const path = `rooms/${room.id}/bounces/${target.uid}`;
+      try {
+        await setDoc(doc(db, 'rooms', room.id, 'bounces', target.uid), {
+          uid: target.uid,
+          roomId: room.id,
+          byUid: currentUser.id,
+          // Kept under 24h so the rules' server-time limit holds even with clock skew.
+          expiresAt: Timestamp.fromMillis(Date.now() + 23 * 60 * 60 * 1000),
+          createdAt: serverTimestamp(),
+        });
+        await kickUserFromStage(target);
+        await sendMessage({
+          type: 'system',
+          text: `${target.nickname} was bounced for 24 hours by ${currentUser.nickname}.`,
+        });
+      } catch (err) {
+        handleFirestoreError(err, OperationType.CREATE, path);
+      }
+    },
+    [canModerate, room.id, currentUser, sendMessage, kickUserFromStage]
+  );
+
+  /** Lower every raised hand in the room (Paltalk: "remove all hands"). */
+  const removeAllHands = useCallback(async () => {
+    if (!canModerate) return;
+    const raised = members.filter((m) => m.isHandRaised);
+    if (raised.length === 0) return;
+    try {
+      const batch = writeBatch(db);
+      raised.forEach((m) =>
+        batch.update(doc(db, 'rooms', room.id, 'members', m.uid), {
+          isHandRaised: false,
+          handRaisedAt: 0,
+          updatedAt: serverTimestamp(),
+        })
+      );
+      await batch.commit();
+      await sendMessage({
+        type: 'system',
+        text: `All hands were lowered by ${currentUser.nickname}.`,
+      });
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `rooms/${room.id}/members`);
+    }
+  }, [canModerate, members, room.id, currentUser, sendMessage]);
+
   return {
     members,
+    isRoomStaff,
+    setMemberRestriction,
+    bounceMember,
+    removeAllHands,
     messages,
     bans,
     isCameraOn,

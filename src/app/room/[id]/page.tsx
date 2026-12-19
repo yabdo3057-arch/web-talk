@@ -134,7 +134,11 @@ export default function LiveRoomPage({
     isHandRaised,
     isSelfMutedByMod,
     isRoomOwner,
+    isRoomStaff,
     canModerate,
+    setMemberRestriction,
+    bounceMember,
+    removeAllHands,
     sendMessage,
     toggleCamera,
     toggleRaiseHand,
@@ -1051,6 +1055,18 @@ export default function LiveRoomPage({
             </div>
           )}
 
+          {canModerate && (
+            <button
+              type="button"
+              onClick={() => void removeAllHands()}
+              title="Lower all raised hands"
+              className="h-7 px-2.5 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#171E2E] text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+            >
+              <span aria-hidden>✋</span>
+              <span className="hidden sm:inline">Lower hands</span>
+            </button>
+          )}
+
           {/* Moderator Bans List Popover */}
           {canModerate && (
             <div className="relative" ref={bansRef}>
@@ -1633,6 +1649,7 @@ export default function LiveRoomPage({
         isPlatformOwner={isPlatformOwner}
         isAdmin={isAdmin}
         isRoomOwner={isRoomOwner}
+        isRoomStaff={isRoomStaff}
         targetProfileLocked={Boolean(godModeTargetProfile?.profileLocked)}
         onClose={() => setGodModeContext(null)}
         onToggleMute={async (member) => {
@@ -1652,6 +1669,13 @@ export default function LiveRoomPage({
         onWhisper={(member) => setWhisperTarget(member)}
         onSetRoomRole={async (member, nextRole) => {
           await setMemberRoomRole(member, nextRole);
+        }}
+        onSetRestriction={async (member, patch) => {
+          await setMemberRestriction(member, patch);
+        }}
+        onBounce={async (member) => {
+          await bounceMember(member);
+          emitModAction('kick', member.uid, 'Bounced for 24 hours');
         }}
         onKick={async (member) => {
           await kickUserFromStage(member);

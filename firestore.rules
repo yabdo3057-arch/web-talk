@@ -162,6 +162,11 @@ service cloud.firestore {
     function isOrdinaryMember(roomId, uid) {
       return !(roomRoleOf(roomId, uid) in ['owner', 'superAdmin', 'admin']);
     }
+    // Red dot (text): a restricted member cannot post chat.
+    function isTextRestricted(roomId, uid) {
+      return exists(roomMemberPath(roomId, uid)) &&
+        get(roomMemberPath(roomId, uid)).data.get('restrictText', false) == true;
+    }
     function isBouncedFromRoom(roomId, uid) {
       return exists(/databases/$(database)/documents/rooms/$(roomId)/bounces/$(uid)) &&
         get(/databases/$(database)/documents/rooms/$(roomId)/bounces/$(uid)).data.expiresAt > request.time;
@@ -851,7 +856,8 @@ service cloud.firestore {
           incoming().createdAt == request.time &&
           roomExists(roomId) &&
           !isGloballyRestricted(request.auth.uid) &&
-          !isBannedFromRoom(roomId, request.auth.uid);
+          !isBannedFromRoom(roomId, request.auth.uid) &&
+          (incoming().type == 'system' || !isTextRestricted(roomId, request.auth.uid));
 
         allow update: if false;
 
