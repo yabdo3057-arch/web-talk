@@ -803,7 +803,8 @@ service cloud.firestore {
             ])) ||
             // Tier 1b: Room Owner moderating member roles & stage mute
             (isRoomOwner(roomId) && incoming().diff(existing()).affectedKeys().hasOnly([
-              'role', 'isMuted', 'hasCamera', 'isHandRaised', 'handRaisedAt', 'updatedAt'
+              'role', 'isMuted', 'hasCamera', 'isHandRaised', 'handRaisedAt',
+              'restrictVoice', 'restrictVideo', 'restrictText', 'updatedAt'
             ])) ||
             // Tier 1c: Room Admin / Super Admin: mic, hands and red dot on ORDINARY members only.
             (isRoomStaff(roomId) &&
