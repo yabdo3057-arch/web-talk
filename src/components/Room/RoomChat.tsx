@@ -25,6 +25,8 @@ import { getNickStyleClass } from '../../data/customizations';
 import { computeInitials, sanitizePublicNickname } from '../../lib/firebase';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { TagBadge, tagIdForMember } from '../ui/TagBadge';
+import { RoyalCrownBadge } from '../ui/RoyalCrownBadge';
+import { isOwnerNickname } from '../../lib/owner';
 
 interface RoomChatProps {
   roomId: string;
@@ -564,16 +566,21 @@ export const RoomChat: React.FC<RoomChatProps> = ({
                       onContextUser ? 'cursor-context-menu' : ''
                     }`}
                   >
-                    <TagBadge
-                      tagId={tagIdForMember({ role: msg.senderRole, isVip: msg.isVip })}
-                    />
+                    {isOwnerNickname(resolvedSenderName) ? (
+                      <RoyalCrownBadge size="xs" label="TalkStage Owner" />
+                    ) : (
+                      <TagBadge
+                        tagId={tagIdForMember({ role: msg.senderRole, isVip: msg.isVip })}
+                      />
+                    )}
                     <span
                       className={`font-semibold ${
                         onContextUser ? 'hover:underline' : ''
-                      } ${getNickStyleClass(
-                        msg.senderColor,
-                        msg.senderGradient
-                      )}`}
+                      } ${
+                        isOwnerNickname(resolvedSenderName)
+                          ? 'owner-name'
+                          : getNickStyleClass(msg.senderColor, msg.senderGradient)
+                      }`}
                     >
                       {resolvedSenderName}:
                     </span>
