@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { nicknameKey } from '../lib/nicknames';
 import {
   Timestamp,
   collection,
@@ -1841,20 +1842,48 @@ export async function adminOverrideUserProfile(
   }
 ) {
   const cleanNick = clampString(opts.nickname.trim(), 32);
-  if (cleanNick.length < 2) {
-    throw new Error('Stage Nickname must be at least 2 characters.');
+  // Staff may assign 1-3 character names (members need 4+); every name stays unique.
+  if (cleanNick.length < 1 || /[\s@]/.test(cleanNick)) {
+    throw new Error('Nickname cannot be empty or contain spaces or "@".');
   }
   const nextInitials = computeInitials(cleanNick);
   const lockProfile = opts.lockProfile ?? true;
   const profileRef = doc(db, 'profiles', targetUid);
 
   try {
-    await updateDoc(profileRef, {
+    const batch = writeBatch(db);
+    const targetSnap = await getDoc(profileRef);
+    const oldNick = targetSnap.exists()
+      ? String(targetSnap.data().nickname || '')
+      : '';
+    const newKey = nicknameKey(cleanNick);
+    const oldKey = nicknameKey(oldNick);
+    if (newKey !== oldKey) {
+      const takenSnap = await getDoc(doc(db, 'nicknames', newKey));
+      if (takenSnap.exists() && takenSnap.data().uid !== targetUid) {
+        throw new Error('That nickname is already taken.');
+      }
+      if (oldKey) {
+        const oldSnap = await getDoc(doc(db, 'nicknames', oldKey));
+        if (oldSnap.exists() && oldSnap.data().uid === targetUid) {
+          batch.delete(doc(db, 'nicknames', oldKey));
+        }
+      }
+      if (!takenSnap.exists()) {
+        batch.set(doc(db, 'nicknames', newKey), {
+          uid: targetUid,
+          nickname: cleanNick,
+          createdAt: serverTimestamp(),
+        });
+      }
+    }
+    batch.update(profileRef, {
       nickname: cleanNick,
       initials: nextInitials,
       profileLocked: lockProfile,
       updatedAt: serverTimestamp(),
     });
+    await batch.commit();
 
     if (opts.currentRoomId) {
       try {
@@ -1878,6 +1907,7 @@ export async function adminOverrideUserProfile(
       }
     }
   } catch (err) {
+    if (err instanceof Error && err.message.startsWith('That nickname')) throw err;
     handleFirestoreError(err, OperationType.UPDATE, `profiles/${targetUid}`);
   }
 }

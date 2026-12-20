@@ -1,3 +1,7 @@
+import {
+  nicknameKey,
+  validateNickname,
+} from '../lib/nicknames';
 import React, {
   createContext,
   useCallback,
@@ -23,6 +27,7 @@ import {
   serverTimestamp,
   setDoc,
   updateDoc,
+  writeBatch,
 } from 'firebase/firestore';
 import {
   OWNER_NICKNAME,
@@ -216,6 +221,23 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({
         (firebaseUser.displayName || '').trim(),
         80
       );
+
+      if (isPlatformOwner) {
+        // Reserve the owner's name in the unique-nickname registry (best effort).
+        try {
+          const regRef = doc(db, 'nicknames', nicknameKey(OWNER_NICKNAME));
+          const regSnap = await getDoc(regRef);
+          if (!regSnap.exists()) {
+            await setDoc(regRef, {
+              uid,
+              nickname: OWNER_NICKNAME,
+              createdAt: serverTimestamp(),
+            });
+          }
+        } catch {
+          // non-fatal
+        }
+      }
 
       try {
         const snap = await getDoc(profileRef);
@@ -548,6 +570,8 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({
       realName?: string
     ) => {
       const normalizedEmail = email.trim().toLowerCase();
+      const nickError = validateNickname(nickname, false);
+      if (nickError) throw new Error(nickError);
       const cred = await createUserWithEmailAndPassword(
         auth,
         normalizedEmail,
@@ -575,7 +599,14 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({
         const profileRef = doc(db, 'profiles', uid);
         const existingSnap = await getDoc(profileRef);
         if (!existingSnap.exists()) {
-          await setDoc(profileRef, {
+          // Profile + unique nickname in ONE atomic batch: if the name is taken, nothing is written.
+          const claimBatch = writeBatch(db);
+          claimBatch.set(doc(db, 'nicknames', nicknameKey(cleanNick)), {
+            uid,
+            nickname: cleanNick,
+            createdAt: serverTimestamp(),
+          });
+          claimBatch.set(profileRef, {
             uid,
             nickname: cleanNick,
             initials: computeInitials(cleanNick),
@@ -599,6 +630,7 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
           });
+          await claimBatch.commit();
         }
         const privRef = doc(db, 'users_private', uid);
         const privSnap = await getDoc(privRef);
@@ -612,7 +644,15 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({
           });
         }
       } catch (err) {
-        handleFirestoreError(err, OperationType.CREATE, `profiles/${uid}`);
+        // Most likely the nickname was taken a moment ago: undo the account so the user can retry.
+        try {
+          await cred.user.delete();
+        } catch {
+          // ignore: the user can still sign in and pick a nickname later
+        }
+        throw new Error(
+          'That nickname is already taken (or not allowed). Please choose another one.'
+        );
       }
 
       try {
@@ -776,11 +816,9 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({
       }
 
       const cleanNick = clampString(opts.nickname.trim(), 32);
-      if (cleanNick.length < 2) {
-        return {
-          ok: false,
-          reason: 'Stage Nickname must be at least 2 characters.',
-        };
+      const nickError = validateNickname(cleanNick, isAdmin);
+      if (nickError) {
+        return { ok: false, reason: nickError };
       }
       if (cleanNick.includes('@')) {
         return {
@@ -800,7 +838,33 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({
         if (shouldLockAfterOneTimeSave) {
           updatePayload.profileLocked = true;
         }
-        await updateDoc(doc(db, 'profiles', firebaseUser.uid), updatePayload);
+        const profileDocRef = doc(db, 'profiles', firebaseUser.uid);
+        if (nicknameKey(cleanNick) !== nicknameKey(currentUser.nickname)) {
+          const registryBatch = writeBatch(db);
+          const oldKey = nicknameKey(currentUser.nickname);
+          const oldSnap = oldKey
+            ? await getDoc(doc(db, 'nicknames', oldKey))
+            : null;
+          if (oldSnap?.exists() && oldSnap.data().uid === firebaseUser.uid) {
+            registryBatch.delete(doc(db, 'nicknames', oldKey));
+          }
+          registryBatch.set(doc(db, 'nicknames', nicknameKey(cleanNick)), {
+            uid: firebaseUser.uid,
+            nickname: cleanNick,
+            createdAt: serverTimestamp(),
+          });
+          registryBatch.update(profileDocRef, updatePayload);
+          try {
+            await registryBatch.commit();
+          } catch {
+            return {
+              ok: false,
+              reason: 'That nickname is already taken. Please choose another one.',
+            };
+          }
+        } else {
+          await updateDoc(profileDocRef, updatePayload);
+        }
         if (profile?.currentRoomId) {
           try {
             const memberRef = doc(

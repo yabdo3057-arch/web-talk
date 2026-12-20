@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { validateNickname } from '../lib/nicknames';
 import {
   AlertCircle,
   CheckCircle2,
@@ -58,7 +59,7 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
   const hasAvatarChanged = avatarUrl.trim() !== currentUser.avatarUrl.trim();
   const canSubmit = isLockedForUser
     ? hasAvatarChanged && !saving
-    : !saving && nickname.trim().length >= 2;
+    : !saving && validateNickname(nickname, isAdmin) === null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
