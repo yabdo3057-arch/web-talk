@@ -5,7 +5,14 @@ import { fileURLToPath } from 'url';
 import { createServer as createViteServer } from 'vite';
 import { attachSocketServer } from './server/socketServer.js';
 import { mediaServer } from './server/mediaServer.js';
-import { audit, platformRoleOf, requirePlatformStaff } from './server/auth.js';
+import {
+  allowLoginAttempt,
+  audit,
+  platformRoleOf,
+  requirePlatformStaff,
+  resolveEmailForNickname,
+  verifyPassword,
+} from './server/auth.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -75,6 +82,26 @@ async function startServer() {
   });
 
   // Server-Side Session Revocation for Banned / Locked Accounts
+  // Sign in with nickname + password: the password is verified here before the email is revealed.
+  app.post('/api/auth/resolve-login', async (req, res) => {
+    const nickname = String(req.body?.nickname || '').trim().slice(0, 64);
+    const password = String(req.body?.password || '').slice(0, 200);
+    if (!nickname || !password) {
+      res.status(400).json({ ok: false, error: 'Nickname and password are required' });
+      return;
+    }
+    if (!allowLoginAttempt(req.ip || 'unknown', nickname)) {
+      res.status(429).json({ ok: false, error: 'Too many attempts. Try again in a few minutes.' });
+      return;
+    }
+    const email = await resolveEmailForNickname(nickname);
+    if (!email || !(await verifyPassword(email, password))) {
+      res.status(401).json({ ok: false, error: 'Invalid nickname or password' });
+      return;
+    }
+    res.json({ ok: true, email });
+  });
+
   app.post('/api/moderation/revoke-session', requirePlatformStaff('admin'), async (req, res) => {
     const uid = String(req.body?.uid || '').replace(/[^a-zA-Z0-9_-]/g, '');
     if (!uid) {

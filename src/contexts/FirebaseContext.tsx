@@ -77,6 +77,8 @@ interface FirebaseContextValue {
   platformSettings: PlatformSettings;
   signInWithGoogle: () => Promise<void>;
   signInWithEmail: (email: string, password: string) => Promise<void>;
+  /** Paltalk-style: nickname + password (the server resolves the email after checking the password). */
+  signInWithNickname: (nickname: string, password: string) => Promise<void>;
   signUpWithEmail: (
     email: string,
     password: string,
@@ -561,6 +563,26 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({
   const signInWithEmail = useCallback(async (email: string, password: string) => {
     await signInWithEmailAndPassword(auth, email.trim(), password);
   }, []);
+
+  const signInWithNickname = useCallback(
+    async (nickname: string, password: string) => {
+      const res = await fetch('/api/auth/resolve-login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ nickname: nickname.trim(), password }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        email?: string;
+        error?: string;
+      };
+      if (!res.ok || !data.ok || !data.email) {
+        throw new Error(data.error || 'Invalid nickname or password');
+      }
+      await signInWithEmailAndPassword(auth, data.email, password);
+    },
+    []
+  );
 
   const signUpWithEmail = useCallback(
     async (
@@ -1073,6 +1095,7 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({
       platformSettings,
       signInWithGoogle,
       signInWithEmail,
+      signInWithNickname,
       signUpWithEmail,
       resendVerificationEmail,
       refreshVerificationStatus,
@@ -1098,6 +1121,7 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({
       platformSettings,
       signInWithGoogle,
       signInWithEmail,
+      signInWithNickname,
       signUpWithEmail,
       resendVerificationEmail,
       refreshVerificationStatus,
