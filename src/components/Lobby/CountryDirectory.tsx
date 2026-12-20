@@ -34,6 +34,7 @@ import { CATEGORIES, COUNTRIES } from '../../data/mockData';
 import {
   getNickStyleClass,
   getRoomTitleStyleClass,
+  getNameClass,
 } from '../../data/customizations';
 import { sanitizePublicNickname } from '../../lib/firebase';
 import { useLanguage } from '../../contexts/LanguageContext';
@@ -727,9 +728,13 @@ export const CountryDirectory: React.FC<CountryDirectoryProps> = ({
                                 ) : null}
                                 <span
                                   className={`text-xs font-semibold truncate ${
-                                    pal.platformRole === 'owner' || isOwnerNickname(pal.nickname)
-                                      ? 'owner-name'
-                                      : getNickStyleClass(pal.nickColor, pal.nickGradient)
+                                    getNameClass({
+                                      nickname: pal.nickname,
+                                      platformRole: pal.platformRole,
+                                      isVip: pal.isVip,
+                                      nickColor: pal.nickColor,
+                                      nickGradient: pal.nickGradient,
+                                    })
                                   }`}
                                 >
                                   {pal.nickname}

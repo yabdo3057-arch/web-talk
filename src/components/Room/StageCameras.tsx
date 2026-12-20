@@ -18,6 +18,7 @@ import {
   RoomMember,
 } from '../../types/talkstage';
 import { getNickStyleClass } from '../../data/customizations';
+import { isOwnerNickname } from '../../lib/owner';
 import { computeInitials, sanitizePublicNickname } from '../../lib/firebase';
 import { AudioEqualizer } from '../AudioEqualizer';
 import { AdminRedBadge, RoyalCrownBadge } from '../ui/RoyalCrownBadge';
@@ -364,9 +365,11 @@ export const StageCameras: React.FC<StageCamerasProps> = ({
 
                   <span
                     className={`text-[11px] font-semibold truncate drop-shadow-xs ${
-                      slot.nickGradient && slot.nickGradient !== 'none'
-                        ? getNickStyleClass(slot.nickColor, slot.nickGradient)
-                        : OVERLAY_NICK_COLORS[slot.nickColor]
+                      isOwnerNickname(displayNickname)
+                        ? 'owner-name'
+                        : slot.nickGradient && slot.nickGradient !== 'none'
+                          ? getNickStyleClass(slot.nickColor, slot.nickGradient)
+                          : OVERLAY_NICK_COLORS[slot.nickColor]
                     }`}
                   >
                     {displayNickname}

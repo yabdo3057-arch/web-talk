@@ -28,6 +28,10 @@ export default defineConfig(() => {
         },
       },
     ],
+    define: {
+      // Shown in the profile menu so you can tell which build is running.
+      __BUILD_ID__: JSON.stringify(new Date().toISOString().slice(0, 16).replace('T', ' ')),
+    },
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),
