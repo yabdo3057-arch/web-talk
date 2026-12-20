@@ -21,7 +21,7 @@ import {
   SystemTagColor,
 } from '../../types/talkstage';
 import { CHAT_TEXT_COLORS } from '../../data/mockData';
-import { getNickStyleClass } from '../../data/customizations';
+import { getNameClass, getNickStyleClass } from '../../data/customizations';
 import { computeInitials, sanitizePublicNickname } from '../../lib/firebase';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { TagBadge, tagIdForMember } from '../ui/TagBadge';
@@ -577,9 +577,13 @@ export const RoomChat: React.FC<RoomChatProps> = ({
                       className={`font-semibold ${
                         onContextUser ? 'hover:underline' : ''
                       } ${
-                        isOwnerNickname(resolvedSenderName)
-                          ? 'owner-name'
-                          : getNickStyleClass(msg.senderColor, msg.senderGradient)
+                        getNameClass({
+                          nickname: resolvedSenderName,
+                          role: msg.senderRole,
+                          isVip: msg.isVip,
+                          nickColor: msg.senderColor,
+                          nickGradient: msg.senderGradient,
+                        })
                       }`}
                     >
                       {resolvedSenderName}:

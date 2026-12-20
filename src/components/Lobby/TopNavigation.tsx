@@ -20,7 +20,7 @@ import {
   X,
 } from 'lucide-react';
 import { CurrentUser, OnlineStatus } from '../../types/talkstage';
-import { getNickStyleClass } from '../../data/customizations';
+import { getNameClass } from '../../data/customizations';
 import { computeInitials, sanitizePublicNickname } from '../../lib/firebase';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { TalkStageLogo } from '../TalkStageLogo';
@@ -306,10 +306,13 @@ export const TopNavigation: React.FC<TopNavigationProps> = ({
                       <RoyalCrownBadge size="xs" label="VIP Member" className="opacity-75" />
                     ) : null}
                     <span
-                      className={`text-xs font-semibold whitespace-nowrap max-w-[120px] truncate ${getNickStyleClass(
-                        user.nickColor,
-                        user.nickGradient
-                      )}`}
+                      className={`text-xs font-semibold whitespace-nowrap max-w-[120px] truncate ${getNameClass({
+                        nickname: activeNickname,
+                        platformRole: isPlatformOwner ? 'owner' : undefined,
+                        isVip: user.isVip,
+                        nickColor: user.nickColor,
+                        nickGradient: user.nickGradient,
+                      })}`}
                     >
                       {activeNickname}
                     </span>
@@ -346,10 +349,13 @@ export const TopNavigation: React.FC<TopNavigationProps> = ({
                 <div className="px-3 py-2 border-b border-slate-100 dark:border-slate-800">
                   <div className="flex items-center justify-between gap-2">
                     <span
-                      className={`text-xs font-semibold truncate ${getNickStyleClass(
-                        user.nickColor,
-                        user.nickGradient
-                      )}`}
+                      className={`text-xs font-semibold truncate ${getNameClass({
+                        nickname: activeNickname,
+                        platformRole: isPlatformOwner ? 'owner' : undefined,
+                        isVip: user.isVip,
+                        nickColor: user.nickColor,
+                        nickGradient: user.nickGradient,
+                      })}`}
                     >
                       {activeNickname}
                     </span>
@@ -358,6 +364,9 @@ export const TopNavigation: React.FC<TopNavigationProps> = ({
                     ) : isAdmin ? (
                       <AdminRedBadge size="xs" showLabel label="ADMIN" />
                     ) : null}
+                  </div>
+                  <div className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5 font-mono">
+                    build {__BUILD_ID__}
                   </div>
                   <div className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1 mt-0.5">
                     <EyeOff className="w-3 h-3 shrink-0 text-blue-500/80" />

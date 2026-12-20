@@ -10,7 +10,7 @@ import {
   Video,
 } from 'lucide-react';
 import { RoomMember } from '../../types/talkstage';
-import { getNickStyleClass } from '../../data/customizations';
+import { getNameClass } from '../../data/customizations';
 import { computeInitials, sanitizePublicNickname } from '../../lib/firebase';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { AudioEqualizer } from '../AudioEqualizer';
@@ -199,9 +199,13 @@ export const MembersList: React.FC<MembersListProps> = ({
 
                           <span
                             className={`text-xs font-medium truncate ${
-                              isOwnerNickname(member.nickname)
-                                ? 'owner-name'
-                                : getNickStyleClass(member.nickColor, member.nickGradient)
+                              getNameClass({
+                                nickname: member.nickname,
+                                role: member.role,
+                                isVip: member.isVip,
+                                nickColor: member.nickColor,
+                                nickGradient: member.nickGradient,
+                              })
                             } ${member.isMuted ? 'line-through opacity-65' : ''}`}
                           >
                             {member.nickname}

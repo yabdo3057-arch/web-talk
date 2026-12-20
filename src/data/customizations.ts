@@ -4,6 +4,7 @@ import {
   RoomThemeId,
   RoomTitleGradientId,
 } from '../types/talkstage';
+import { isOwnerNickname } from '../lib/owner';
 import { NICK_COLOR_CLASSES } from './mockData';
 
 export interface NickGradientOption {
@@ -213,10 +214,43 @@ export const ROOM_THEME_CATALOG: RoomThemeOption[] = [
   },
 ];
 
+/**
+ * Paltalk style: nicknames are plain; the tier shows in the small circle / tag and in the name color
+ * of VIP (purple), admins (red) and the owner (gold). Set to false to bring back the free dye colors
+ * and gradients (they are kept in the catalog, not deleted).
+ */
+export const CLASSIC_NAME_STYLE = true;
+
+export interface NameStyleInput {
+  nickname?: string;
+  role?: string;
+  platformRole?: string;
+  isVip?: boolean;
+  nickColor?: NickColorKey;
+  nickGradient?: NickGradientId;
+}
+
+/** One place that decides how a nickname looks, so every screen agrees. */
+export function getNameClass(user: NameStyleInput): string {
+  if (user.platformRole === 'owner' || isOwnerNickname(user.nickname)) {
+    return 'owner-name';
+  }
+  if (
+    user.platformRole === 'admin' ||
+    user.role === 'admin' ||
+    user.role === 'superAdmin'
+  ) {
+    return 'text-red-600 dark:text-red-400';
+  }
+  if (user.isVip) return 'text-purple-700 dark:text-purple-300';
+  return getNickStyleClass(user.nickColor, user.nickGradient);
+}
+
 export function getNickStyleClass(
   nickColor?: NickColorKey,
   nickGradient?: NickGradientId
 ): string {
+  if (CLASSIC_NAME_STYLE) return 'text-slate-900 dark:text-white';
   if (nickGradient && nickGradient !== 'none') {
     const found = NICK_GRADIENT_CATALOG.find((g) => g.id === nickGradient);
     if (found && found.textClass) {
