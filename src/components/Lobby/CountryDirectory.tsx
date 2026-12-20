@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { InitialsAvatar } from '../ui/InitialsAvatar';
+import { TagBadge } from '../ui/TagBadge';
+import { isOwnerNickname } from '../../lib/owner';
 import { tierOf } from '../../data/tiers';
 import {
   ArrowUpDown,
@@ -721,13 +723,14 @@ export const CountryDirectory: React.FC<CountryDirectoryProps> = ({
                                 ) : pal.platformRole === 'admin' ? (
                                   <AdminRedBadge size="xs" />
                                 ) : pal.isVip ? (
-                                  <RoyalCrownBadge size="xs" className="opacity-75" />
+                                  <TagBadge tagId="vip" />
                                 ) : null}
                                 <span
-                                  className={`text-xs font-semibold truncate ${getNickStyleClass(
-                                    pal.nickColor,
-                                    pal.nickGradient
-                                  )}`}
+                                  className={`text-xs font-semibold truncate ${
+                                    pal.platformRole === 'owner' || isOwnerNickname(pal.nickname)
+                                      ? 'owner-name'
+                                      : getNickStyleClass(pal.nickColor, pal.nickGradient)
+                                  }`}
                                 >
                                   {pal.nickname}
                                 </span>

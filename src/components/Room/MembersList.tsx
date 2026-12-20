@@ -16,6 +16,7 @@ import { useLanguage } from '../../contexts/LanguageContext';
 import { AudioEqualizer } from '../AudioEqualizer';
 import { AdminRedBadge, RoyalCrownBadge } from '../ui/RoyalCrownBadge';
 import { RedDot, TagBadge, tagIdForMember } from '../ui/TagBadge';
+import { isOwnerNickname } from '../../lib/owner';
 import { ActiveDmTarget } from '../DirectMessageDrawer';
 
 interface MembersListProps {
@@ -185,7 +186,11 @@ export const MembersList: React.FC<MembersListProps> = ({
                         className="group px-2 py-1.5 rounded-md hover:bg-slate-100 dark:hover:bg-[#161D2B] flex items-center justify-between gap-2 transition-colors cursor-context-menu"
                       >
                         <div className="flex items-center gap-1.5 min-w-0">
-                          <TagBadge tagId={tagIdForMember(member)} />
+                          {isOwnerNickname(member.nickname) ? (
+                            <RoyalCrownBadge size="xs" label="TalkStage Owner" />
+                          ) : (
+                            <TagBadge tagId={tagIdForMember(member)} />
+                          )}
                           <RedDot
                             voice={member.restrictVoice}
                             video={member.restrictVideo}
@@ -193,10 +198,11 @@ export const MembersList: React.FC<MembersListProps> = ({
                           />
 
                           <span
-                            className={`text-xs font-medium truncate ${getNickStyleClass(
-                              member.nickColor,
-                              member.nickGradient
-                            )} ${member.isMuted ? 'line-through opacity-65' : ''}`}
+                            className={`text-xs font-medium truncate ${
+                              isOwnerNickname(member.nickname)
+                                ? 'owner-name'
+                                : getNickStyleClass(member.nickColor, member.nickGradient)
+                            } ${member.isMuted ? 'line-through opacity-65' : ''}`}
                           >
                             {member.nickname}
                             {isSelf ? ' (You)' : ''}
