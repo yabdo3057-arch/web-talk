@@ -45,9 +45,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   canClose,
   onClose,
 }) => {
-  const { signInWithGoogle, signInWithEmail, signUpWithEmail } = useFirebase();
+  const { signInWithGoogle, signInWithEmail, signInWithNickname, signUpWithEmail } =
+    useFirebase();
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
-  const [email, setEmail] = useState('');
+  // Remember the last sign-in name on this device so returning users only type the password.
+  const [email, setEmail] = useState(() => {
+    try {
+      return window.localStorage.getItem('talkstage:lastLogin') || '';
+    } catch {
+      return '';
+    }
+  });
   const [password, setPassword] = useState('');
   const [nickname, setNickname] = useState('');
   const [realName, setRealName] = useState('');
@@ -119,7 +127,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     setSubmitting(true);
     try {
       if (mode === 'signin') {
-        await signInWithEmail(email, password);
+        const identifier = email.trim();
+        if (identifier.includes('@')) {
+          await signInWithEmail(identifier, password);
+        } else {
+          await signInWithNickname(identifier, password);
+        }
+        try {
+          window.localStorage.setItem('talkstage:lastLogin', identifier);
+        } catch {
+          // storage unavailable: fine
+        }
       } else {
         await signUpWithEmail(email, password, nickname, realName);
       }
@@ -326,17 +344,19 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 htmlFor="auth-email"
                 className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
               >
-                Email Address
+                {mode === 'signin' ? 'Nickname or email' : 'Email Address'}
               </label>
               <div className="relative flex items-center">
                 <Mail className="w-4 h-4 text-slate-400 absolute left-3 pointer-events-none" />
                 <input
                   id="auth-email"
-                  type="email"
+                  type={mode === 'signin' ? 'text' : 'email'}
                   required
+                  autoComplete={mode === 'signin' ? 'username' : 'email'}
+                  autoFocus={mode === 'signin' && !email}
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@example.com"
+                  placeholder={mode === 'signin' ? 'Geo or you@example.com' : 'you@example.com'}
                   className="w-full h-9 pl-9 pr-3 text-sm rounded-lg bg-slate-50 dark:bg-[#0D111A] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/50"
                 />
               </div>
@@ -356,6 +376,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   type="password"
                   required
                   minLength={6}
+                  autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
+                  autoFocus={mode === 'signin' && Boolean(email)}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Minimum 6 characters"

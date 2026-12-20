@@ -124,3 +124,64 @@ export function requirePlatformStaff(minRole = 'admin') {
     next();
   };
 }
+
+/**
+ * Nickname login support (Paltalk style): a nickname + password is checked here, and only after the
+ * password is verified the matching email is handed back so the browser can finish signing in.
+ */
+export async function resolveEmailForNickname(nickname) {
+  const raw = String(nickname || '').trim();
+  const key = raw.toLowerCase();
+  if (!key || key.length > 64) return null;
+  try {
+    let uid = null;
+    const reg = await db.doc(`nicknames/${key}`).get();
+    if (reg.exists) {
+      uid = reg.get('uid');
+    } else {
+      // Older accounts created before the registry existed: accept an unambiguous exact match.
+      const q = await db.collection('profiles').where('nickname', '==', raw).limit(2).get();
+      if (q.size === 1) uid = q.docs[0].id;
+    }
+    if (!uid) return null;
+    const user = await adminAuth.getUser(uid);
+    return user.email || null;
+  } catch (e) {
+    console.warn('[auth] resolveEmailForNickname failed:', e?.message);
+    return null;
+  }
+}
+
+export async function verifyPassword(email, password) {
+  try {
+    const res = await fetch(
+      `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${encodeURIComponent(cfg.apiKey)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password, returnSecureToken: false }),
+      }
+    );
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+// Small in-memory limiter: 10 tries per IP + nickname and 40 per IP in 10 minutes.
+const attempts = new Map();
+export function allowLoginAttempt(ip, nickname) {
+  const now = Date.now();
+  const windowMs = 10 * 60 * 1000;
+  const hit = (k, max) => {
+    const e = attempts.get(k);
+    if (!e || e.reset < now) {
+      attempts.set(k, { count: 1, reset: now + windowMs });
+      return true;
+    }
+    e.count += 1;
+    return e.count <= max;
+  };
+  if (attempts.size > 5000) attempts.clear();
+  return hit(`ip|${ip}`, 40) && hit(`nick|${ip}|${String(nickname).toLowerCase()}`, 10);
+}
