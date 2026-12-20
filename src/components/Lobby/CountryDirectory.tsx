@@ -1,4 +1,6 @@
 import React, { useMemo, useState } from 'react';
+import { InitialsAvatar } from '../ui/InitialsAvatar';
+import { tierOf } from '../../data/tiers';
 import {
   ArrowUpDown,
   ChevronRight,
@@ -705,18 +707,13 @@ export const CountryDirectory: React.FC<CountryDirectoryProps> = ({
                           className="group px-2 py-2 rounded-lg hover:bg-slate-100/90 dark:hover:bg-[#161C29] transition-colors flex items-center justify-between gap-2"
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
-                            <div className="relative w-7 h-7 rounded-md bg-slate-200/80 dark:bg-[#1D2536] text-slate-800 dark:text-slate-100 font-display text-[11px] font-bold flex items-center justify-center shrink-0 overflow-hidden">
-                              {pal.avatarUrl ? (
-                                <img
-                                  src={pal.avatarUrl}
-                                  alt={pal.nickname}
-                                  referrerPolicy="no-referrer"
-                                  className="w-full h-full object-cover"
-                                />
-                              ) : (
-                                pal.initials
-                              )}
-                            </div>
+                            <InitialsAvatar
+                              initials={pal.initials}
+                              nickname={pal.nickname}
+                              avatarUrl={pal.avatarUrl}
+                              tier={tierOf(pal)}
+                              size={28}
+                            />
                             <div className="min-w-0 leading-tight">
                               <div className="flex items-center gap-1">
                                 {pal.platformRole === 'owner' ? (
@@ -790,18 +787,13 @@ export const CountryDirectory: React.FC<CountryDirectoryProps> = ({
                             className="group px-2 py-1.5 rounded-lg hover:bg-slate-100/70 dark:hover:bg-[#141925] transition-colors flex items-center justify-between gap-2 opacity-75 hover:opacity-100"
                           >
                             <div className="flex items-center gap-2.5 min-w-0">
-                              <div className="w-7 h-7 rounded-md bg-slate-100 dark:bg-[#151A25] text-slate-500 dark:text-slate-400 font-display text-[11px] font-bold flex items-center justify-center shrink-0 overflow-hidden">
-                                {pal.avatarUrl ? (
-                                  <img
-                                    src={pal.avatarUrl}
-                                    alt={pal.nickname}
-                                    referrerPolicy="no-referrer"
-                                    className="w-full h-full object-cover"
-                                  />
-                                ) : (
-                                  pal.initials
-                                )}
-                              </div>
+                              <InitialsAvatar
+                                initials={pal.initials}
+                                nickname={pal.nickname}
+                                avatarUrl={pal.avatarUrl}
+                                tier={tierOf(pal)}
+                                size={28}
+                              />
                               <div className="min-w-0 leading-tight">
                                 <div className="flex items-center gap-1">
                                   {pal.platformRole === 'owner' ? (
