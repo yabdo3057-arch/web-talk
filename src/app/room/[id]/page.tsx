@@ -804,7 +804,7 @@ export default function LiveRoomPage({
                 }`}
               >
                 <Bot className="w-3.5 h-3.5 text-sky-500 shrink-0" />
-                <span className="hidden md:inline">{t('botSimulatorBtn')}</span>
+                <span className="hidden 2xl:inline">{t('botSimulatorBtn')}</span>
                 {activeRoomBots.length > 0 && (
                   <span className="px-1 rounded bg-sky-500/25 font-mono text-[10px]">
                     {activeRoomBots.length}
@@ -936,7 +936,7 @@ export default function LiveRoomPage({
                 className="h-7 px-2.5 rounded-md border border-amber-500/45 bg-amber-500/12 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
               >
                 <Megaphone className="w-3.5 h-3.5 shrink-0" />
-                <span className="hidden md:inline">{t('systemBroadcastBtn')}</span>
+                <span className="hidden 2xl:inline">{t('systemBroadcastBtn')}</span>
               </button>
 
               {tagPopoverOpen && (
@@ -1063,7 +1063,7 @@ export default function LiveRoomPage({
               className="h-7 px-2.5 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#171E2E] text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
             >
               <span aria-hidden>✋</span>
-              <span className="hidden sm:inline">Lower hands</span>
+              <span className="hidden 2xl:inline">Lower hands</span>
             </button>
           )}
 
@@ -1157,7 +1157,7 @@ export default function LiveRoomPage({
                 className="h-7 px-2.5 rounded-md border border-rose-500/35 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
               >
                 <Trash2 className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Delete Room</span>
+                <span className="hidden 2xl:inline">Delete Room</span>
               </button>
             ))}
 
@@ -1217,7 +1217,7 @@ export default function LiveRoomPage({
           className="w-full lg:w-[75%] lg:flex-1 shrink-0 lg:shrink min-w-0 min-h-[78dvh] lg:min-h-0 flex flex-col border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-slate-800/90"
         >
           {/* TOP HALF: 8-Webcam Live Stage Grid */}
-          <div className="max-h-[42dvh] overflow-y-auto shrink-0 lg:max-h-none lg:overflow-visible lg:shrink lg:flex-1 lg:min-h-0 lg:flex lg:flex-col">
+          <div className="max-h-[42dvh] lg:max-h-[46dvh] overflow-y-auto shrink-0">
           <StageCameras
             slots={webcamSlots}
             liveNicknames={resolvedNicknames}

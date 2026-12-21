@@ -195,8 +195,12 @@ function TalkStageWorkspace() {
     if (prev && prev.uid === currentUser.id && prev.credits !== currentUser.credits) {
       const delta = currentUser.credits - prev.credits;
       if (delta > 0) {
-        setSystemNotice(
-          `Your balance was updated by +${delta.toLocaleString()} credits (New balance: ${currentUser.credits.toLocaleString()} cr).`
+        const notice = `Your balance was updated by +${delta.toLocaleString()} credits (New balance: ${currentUser.credits.toLocaleString()} cr).`;
+        setSystemNotice(notice);
+        // Clear it after a few seconds unless another message replaced it.
+        window.setTimeout(
+          () => setSystemNotice((current) => (current === notice ? null : current)),
+          6000
         );
       }
     }
