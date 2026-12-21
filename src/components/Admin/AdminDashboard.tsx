@@ -693,10 +693,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 {t('kpiCreditsTitle')}
               </p>
               <div className="mt-1.5 font-mono text-2xl font-bold tabular-nums text-amber-400">
-                ${metrics.estimatedRevenueUsd.toLocaleString()}
+                {metrics.totalCredits.toLocaleString()}{' '}
+                <span className="text-sm font-semibold">{t('creditsUnit')}</span>
               </div>
               <p className="mt-1 text-[11px] font-mono tabular-nums text-zinc-400">
-                {metrics.totalCredits.toLocaleString()} {t('creditsUnit')}
+                ≈ ${metrics.estimatedRevenueUsd.toLocaleString()} est.
               </p>
             </div>
             <div className="w-9 h-9 rounded-lg bg-amber-500/12 border border-amber-500/35 flex items-center justify-center text-amber-400 shrink-0">

@@ -183,47 +183,20 @@ export const TopNavigation: React.FC<TopNavigationProps> = ({
 
       {/* Zone 3: Style Store, Owner Admin Dashboard, Console, Language Switcher, Theme & Profile */}
       <div className="flex items-center gap-2 shrink-0">
-        {user && onOpenStyleStore && (
-          <button
-            type="button"
-            onClick={onOpenStyleStore}
-            title={t('marketplaceTitle')}
-            className="h-9 px-2.5 lg:px-3 rounded-lg border border-blue-500/35 bg-blue-500/10 hover:bg-blue-500/20 text-blue-700 dark:text-sky-300 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
-          >
-            <Palette className="w-3.5 h-3.5 shrink-0" />
-            <span className="hidden lg:inline">{t('styleStore')}</span>
-          </button>
-        )}
-
+        {/* Style Store and the Owner Console are in the account menu; one icon keeps the dashboard close. */}
         {user && isAdmin && onToggleAdminDashboard && (
           <button
             type="button"
             onClick={onToggleAdminDashboard}
-            className={`h-9 px-2.5 lg:px-3 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
+            title={t('adminDashboard')}
+            aria-label={t('adminDashboard')}
+            className={`h-9 w-9 inline-flex items-center justify-center rounded-lg border transition-colors shrink-0 ${
               isAdminDashboardOpen
-                ? 'border-amber-400 bg-amber-500 text-slate-950 shadow-xs'
-                : 'border-amber-500/45 bg-[#0A0A0A] hover:bg-zinc-900 text-amber-300'
+                ? 'border-amber-400 bg-amber-500 text-slate-950'
+                : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#161C28] text-amber-600 dark:text-amber-300 hover:bg-slate-100 dark:hover:bg-slate-800'
             }`}
           >
-            <LayoutDashboard className="w-3.5 h-3.5 shrink-0" />
-            <span className="hidden lg:inline">{t('adminDashboard')}</span>
-          </button>
-        )}
-
-        {user && isAdmin && (
-          <button
-            type="button"
-            onClick={onOpenOwnerConsole}
-            className="h-9 px-2.5 rounded-lg border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
-          >
-            {isPlatformOwner ? (
-              <RoyalCrownBadge size="xs" />
-            ) : (
-              <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
-            )}
-            <span className="hidden xl:inline">
-              {isPlatformOwner ? t('ownerConsole') : t('adminPanel')}
-            </span>
+            <LayoutDashboard className="w-4 h-4" />
           </button>
         )}
 
