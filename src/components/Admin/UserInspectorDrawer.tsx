@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { MaskedEmail } from '../ui/MaskedEmail';
 import {
   Ban,
   Clock,
@@ -260,7 +261,7 @@ export const UserInspectorDrawer: React.FC<UserInspectorDrawerProps> = ({
               <div className="p-3">
                 <div className="text-[10px] text-zinc-500">{t('emailLabel')}</div>
                 <div className="font-mono text-zinc-200 truncate mt-0.5">
-                  {profile.email || '—'}
+                  <MaskedEmail email={profile.email} />
                 </div>
               </div>
 

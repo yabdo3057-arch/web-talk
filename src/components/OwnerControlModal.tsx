@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { MaskedEmail } from './ui/MaskedEmail';
 import {
   Ban,
   Check,
@@ -493,7 +494,11 @@ export const OwnerControlModal: React.FC<OwnerControlModalProps> = ({
                           </div>
                           <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums truncate">
                             {p.realName ? `${p.realName} · ` : ''}
-                            {p.email ? `${p.email} · ` : ''}
+                            {p.email ? (
+                              <>
+                                <MaskedEmail email={p.email} /> ·{' '}
+                              </>
+                            ) : null}
                             {p.platformRole} · {p.credits.toLocaleString()} cr
                             {p.profileLocked ? ' · NICK LOCKED' : ''}
                             {p.isLocked ? ' · LOCKED' : ''}
