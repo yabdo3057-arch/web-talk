@@ -317,7 +317,7 @@ export const CountryDirectory: React.FC<CountryDirectoryProps> = ({
                 </button>
               )}
             </div>
-            <div className="space-y-1">
+            <div className="flex gap-1.5 px-1">
               {AGE_RATING_FILTERS.map((rf) => {
                 const active = selectedRatings.includes(rf.value);
                 return (
@@ -326,33 +326,14 @@ export const CountryDirectory: React.FC<CountryDirectoryProps> = ({
                     type="button"
                     onClick={() => toggleRating(rf.value)}
                     aria-pressed={active}
-                    className={`w-full px-2.5 py-1.5 rounded-lg border flex items-center justify-between gap-2 text-left transition-colors ${
+                    title={`${rf.label}: ${rf.desc}`}
+                    className={`flex-1 h-8 rounded-lg border inline-flex items-center justify-center text-xs font-medium transition-colors ${
                       active
-                        ? 'border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#161C28] text-slate-900 dark:text-slate-100'
-                        : 'border-transparent bg-transparent text-slate-500 dark:text-slate-500 hover:bg-slate-100/70 dark:hover:bg-slate-800/40'
+                        ? 'border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#161C28]'
+                        : 'border-transparent bg-transparent hover:bg-slate-100/70 dark:hover:bg-slate-800/40 opacity-50'
                     }`}
                   >
-                    <span className="flex items-center gap-2 min-w-0">
-                      <RatingBadge rating={rf.value} />
-                      <span className="truncate">
-                        <span className="block text-xs font-medium leading-tight">
-                          {rf.label}
-                        </span>
-                        <span className="block text-[10px] text-slate-400 dark:text-slate-500 leading-tight">
-                          {rf.desc}
-                        </span>
-                      </span>
-                    </span>
-                    <span
-                      className={`w-4 h-4 rounded border flex items-center justify-center text-[10px] shrink-0 ${
-                        active
-                          ? 'bg-blue-600 border-blue-600 text-white'
-                          : 'border-slate-300 dark:border-slate-700'
-                      }`}
-                      aria-hidden="true"
-                    >
-                      {active ? '✓' : ''}
-                    </span>
+                    <RatingBadge rating={rf.value} />
                   </button>
                 );
               })}

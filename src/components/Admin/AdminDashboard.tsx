@@ -1,4 +1,6 @@
 import React, { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { maskEmail } from '../../lib/privacy';
+import { MaskedEmail } from '../ui/MaskedEmail';
 import {
   ArrowLeft,
   ArrowRight,
@@ -48,6 +50,7 @@ import {
 } from '../../types/talkstage';
 import { NICK_COLOR_OPTIONS } from '../../data/mockData';
 import {
+  CLASSIC_NAME_STYLE,
   NICK_GRADIENT_CATALOG,
   ROOM_THEME_CATALOG,
   ROOM_TITLE_GRADIENT_CATALOG,
@@ -648,8 +651,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               )}
             </div>
             <p className="text-xs text-zinc-400 truncate mt-0.5">
-              {t('adminSubtitle')} ·{' '}
-              <span className="font-mono text-amber-400">{ownerEmail}</span>
+              {t('adminSubtitle')}
             </p>
           </div>
         </div>
@@ -793,6 +795,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 label: t('tabColorizations'),
                 count: NICK_GRADIENT_CATALOG.length - 1,
                 icon: Palette,
+                // Free dye colors are switched off (Paltalk style), so the tab is hidden too.
+                hidden: CLASSIC_NAME_STYLE,
               },
               {
                 id: 'rooms' as const,
@@ -811,7 +815,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   ]
                 : []),
             ]
-          ).map((tab) => {
+          )
+            .filter((tab) => !('hidden' in tab && tab.hidden))
+            .map((tab) => {
             const Icon = tab.icon;
             const active = activeTab === tab.id;
             return (
@@ -1070,7 +1076,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                       {p.realName} ·{' '}
                                     </span>
                                   ) : null}
-                                  {p.email ? `${p.email} · ` : ''}
+                                  {p.email ? (
+                                    <>
+                                      <MaskedEmail email={p.email} /> ·{' '}
+                                    </>
+                                  ) : null}
                                   <span className="text-zinc-500">{p.uid}</span>
                                 </div>
                               </div>
@@ -1273,7 +1283,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 >
                   {profiles.map((p) => (
                     <option key={p.uid} value={p.uid}>
-                      {p.nickname} {p.email ? `(${p.email})` : ''} —{' '}
+                      {p.nickname} {p.email ? `(${maskEmail(p.email)})` : ''} —{' '}
                       {p.credits.toLocaleString()} {t('creditsUnit')}
                     </option>
                   ))}
@@ -2408,7 +2418,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <strong className="text-white">{banModalTarget.nickname}</strong>
               {banModalTarget.email && (
                 <div className="font-mono text-[11px] text-zinc-400 mt-0.5">
-                  {banModalTarget.email}
+                  <MaskedEmail email={banModalTarget.email} />
                 </div>
               )}
             </div>
